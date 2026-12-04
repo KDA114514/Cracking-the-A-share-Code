@@ -1,2 +1,15 @@
 __pycache__/
 *.pyc
+
+# web (React + Vite + TS)
+web/node_modules/
+web/dist/
+web/tmp-parity/
+web/*.tsbuildinfo
+
+# Tauri 2
+web/src-tauri/target/
+web/src-tauri/gen/
+
+# 运行期缓存（个股推荐诊断 写入的抓取快照）
+个股推荐诊断/cache/
