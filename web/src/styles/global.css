@@ -1,0 +1,19 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color: #1f2937;
+  background: #fff;
+}
+
+body {
+  margin: 0;
+}
+
+.section-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  margin: 0;
+  padding: 1rem;
+  border-bottom: 1px solid #e5e7eb;
+  list-style: none;
+}
