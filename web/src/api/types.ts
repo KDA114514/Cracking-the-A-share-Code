@@ -1,0 +1,212 @@
+type JsonValue = null | boolean | number | string | JsonValue[] | JsonObject;
+
+interface JsonObject {
+  [key: string]: JsonValue | undefined;
+}
+
+interface ApiFailure {
+  ok: false;
+  msg: string;
+}
+
+export type RecommendationCategoryId = '1' | '2' | '3' | '4';
+
+export interface RecommendationBasis extends JsonObject {
+  closeReport: string;
+  policyRadar: string;
+  note: string;
+  quoteSource: string;
+  research: string;
+}
+
+export interface RecommendationStock extends JsonObject {
+  name: string;
+  code: string;
+  price?: string | null;
+  chg?: string | null;
+  tag?: string | null;
+  logic: string;
+  catalyst?: string | null;
+  risk?: string | null;
+  source?: string | null;
+}
+
+export interface RecommendationCategory extends JsonObject {
+  label?: string | null;
+  updatedAt?: string | null;
+  rule?: string | null;
+  definition?: string | null;
+  stocks?: RecommendationStock[] | null;
+}
+
+export interface RemovedStock extends JsonObject {
+  name: string;
+  code: string;
+  reason?: string | null;
+  note?: string | null;
+  removedAt?: string | null;
+  cat?: string | null;
+}
+
+export type RecommendationCategories = Partial<
+  Record<RecommendationCategoryId, RecommendationCategory | null>
+>;
+
+export interface RecommendationPool extends JsonObject {
+  updatedAt?: string | null;
+  asof?: string | null;
+  basis?: RecommendationBasis | null;
+  categories?: RecommendationCategories | null;
+  removed?: RemovedStock[] | null;
+  sources?: string[];
+  disclaimer?: string;
+}
+
+// The server forwards the parsed file value even if it is not a recommendation pool.
+export type RecommendResponse = { ok: true; pool: JsonValue; msg?: string } | ApiFailure;
+
+export interface Candidate {
+  name: string;
+  code: string;
+  market: 'a' | 'hk';
+  src: string;
+  exact: boolean;
+}
+
+export interface SuggestResponse {
+  ok: true;
+  candidates: Candidate[];
+  names: string[];
+}
+
+export interface DiagnoseQuery {
+  q?: string;
+  code?: string;
+}
+
+export interface StockQuote {
+  name: string;
+  price: number;
+  prev_close: number;
+  open: number;
+  high: number;
+  low: number;
+  volume: number | null;
+  amount: number | null;
+  chg: number;
+  chg_pct: number;
+  date: string;
+  time: string;
+  code?: string;
+  market?: 'sh' | 'sz' | 'bj' | 'hk';
+}
+
+export interface DiagnosisExtra {
+  industry: string;
+  board: string;
+  total_mv: string;
+  float_mv: string;
+  pe: number | null;
+  pb: number | null;
+  pe_level: string;
+  turnover: number | null;
+  amp: number | null;
+  mv_class: string;
+}
+
+export interface MarketIndex {
+  name: string;
+  price: number;
+  chg: number;
+  chg_pct: number;
+}
+
+export type MarketResponse = Record<string, MarketIndex>;
+
+interface DiagnosisMarketIndex extends MarketIndex {
+  amount?: number;
+  date?: string;
+  time?: string;
+}
+
+interface MarketEnvironment {
+  date: string;
+  style: string;
+  note: string;
+  hot: [string, number][];
+  cold: [string, number][];
+  sector_src: string;
+}
+
+export interface DiagnosisSuccess {
+  ok: true;
+  code: string;
+  name: string;
+  deep: boolean;
+  kb_mode: 'local' | 'dynamic' | 'fallback';
+  resolve: string;
+  matched: string;
+  quote: StockQuote | null;
+  extra: DiagnosisExtra;
+  part1: string[];
+  part2: string[];
+  part3: string[];
+  market: Record<string, DiagnosisMarketIndex>;
+  market_env: MarketEnvironment;
+  asof: string;
+  kb_sources: string[];
+}
+
+export type DiagnoseResponse = DiagnosisSuccess | ApiFailure;
+
+interface StockKbEntry {
+  name: string;
+  tag: string;
+  one_liner: string;
+  chain: string;
+  profit: string;
+  imagination: string;
+  rigid: boolean;
+  anchor: string;
+  driver: string[];
+  bright: string;
+  elasticity: string;
+  index_link: string;
+  capital: string;
+  peer: string;
+  position: string;
+  strategy: string;
+  risk: string[];
+  sources: string[];
+}
+
+interface SectorKbEntry {
+  position: string;
+  profit: string;
+  imagination: string;
+  stability: string;
+  rigid: boolean;
+  feature: string;
+}
+
+interface MarketContext {
+  date: string;
+  close_time: string;
+  indices: string;
+  breadth: string;
+  style: string;
+  mainline: string;
+  funds: string;
+  policy: string[];
+  risk: string[];
+  sources: string[];
+}
+
+export interface KnowledgeResponse {
+  asof: string;
+  stock_kb: Record<string, StockKbEntry>;
+  sector_kb: Record<string, SectorKbEntry>;
+  name_map: Record<string, string>;
+  market_context: MarketContext;
+  leader_map: [string, string][];
+}
