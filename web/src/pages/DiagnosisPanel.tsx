@@ -1,0 +1,222 @@
+import { useCallback, useState } from 'react';
+import type { Candidate, DiagnosisExtra, DiagnosisSuccess } from '../api/types';
+import { htmlText } from '../components/legacyText';
+import PartBlock from '../components/PartBlock';
+import useDiagnosis from '../hooks/useDiagnosis';
+import type { DiagnosisPhase } from '../hooks/useDiagnosis';
+
+const SPINNER_TEXT = '诊断中：正在解析名称、抓取实时行情、装配个股档案并生成长文…';
+
+const QUICK_NAMES = ['通富微电', '泛微网络', '国电南瑞', '东方电子', '凯赛生物'];
+
+const TOC_ITEMS = [
+  { id: 'dpart1', label: '① 市场行为影响' },
+  { id: 'dpart2', label: '② 自身炒作逻辑' },
+  { id: 'dpart3', label: '③ 短线交易策略' },
+];
+
+const EMPTY_QUERY_ALERT = '请输入股票名称或 6 位 A 股代码';
+
+function fixed2(value: number): string {
+  return Number(value).toFixed(2);
+}
+
+function QuoteLine({ data }: { data: DiagnosisSuccess }) {
+  const quote = data.quote;
+  if (!quote) {
+    return (
+      <div className="kvline muted">
+        实时行情未获取（非交易时段或接口限流），档案与逻辑部分不受影响。数据时点：{htmlText(data.asof)}
+      </div>
+    );
+  }
+  const cls = quote.chg_pct >= 0 ? 'up' : 'down';
+  const sign = quote.chg >= 0 ? '+' : '';
+  return (
+    <div className="kvline">
+      <span className="k">现价</span> <b className={cls}>{fixed2(quote.price)}</b>{' '}
+      <span className={cls}>
+        {sign + fixed2(quote.chg) + ' / ' + sign + fixed2(quote.chg_pct) + '%'}
+      </span>{' '}
+      &nbsp;|&nbsp; 昨收 {fixed2(quote.prev_close)} &nbsp;|&nbsp; 成交额{' '}
+      {quote.amount ? fixed2(quote.amount / 1e8) + '亿' : '—'} &nbsp;|&nbsp; 数据时点 {htmlText(data.asof)}
+    </div>
+  );
+}
+
+function ExtraLine({ extra }: { extra: Partial<DiagnosisExtra> }) {
+  return (
+    <div className="kvline">
+      <span className="k">行业</span> {htmlText(extra.industry || '—')} &nbsp;|&nbsp;{' '}
+      <span className="k">板块</span> {htmlText(extra.board || '—')} &nbsp;|&nbsp;{' '}
+      <span className="k">总市值</span> {htmlText(extra.total_mv || '—')}（{htmlText(extra.mv_class || '—')}）{' '}
+      &nbsp;|&nbsp; <span className="k">PE</span> {htmlText(extra.pe == null ? '—' : extra.pe)}（
+      {htmlText(extra.pe_level || '—')}） &nbsp;|&nbsp; <span className="k">PB</span>{' '}
+      {htmlText(extra.pb == null ? '—' : extra.pb)} &nbsp;|&nbsp; <span className="k">换手率</span>{' '}
+      {htmlText(extra.turnover == null ? '—' : extra.turnover + '%')}
+    </div>
+  );
+}
+
+function modeText(data: DiagnosisSuccess): string {
+  if (data.kb_mode === 'dynamic') {
+    return '个股级画像（联网动态抓取）';
+  }
+  return data.deep ? '个股级深度档案（本地知识库）' : '行业口径推演（暂无个股级资料）';
+}
+
+interface DiagnosisResultProps {
+  data: DiagnosisSuccess;
+  openParts: Record<string, boolean>;
+  onTogglePart: (id: string) => void;
+  onJump: (id: string) => void;
+}
+
+function DiagnosisResult({ data, openParts, onTogglePart, onJump }: DiagnosisResultProps) {
+  const extra: Partial<DiagnosisExtra> = data.extra || {};
+  const sources = data.kb_sources || [];
+
+  return (
+    <>
+      <div className="card" style={{ marginBottom: 14 }}>
+        <h2>{htmlText(data.name)}（{htmlText(data.code)}）</h2>
+        <QuoteLine data={data} />
+        <ExtraLine extra={extra} />
+        <div className="kvline muted">
+          识别方式：{htmlText(data.resolve || '—')}　|　档案：{modeText(data)}
+        </div>
+      </div>
+      <div className="diag-toc">
+        {TOC_ITEMS.map((item) => (
+          <a
+            key={item.id}
+            href={'#' + item.id}
+            onClick={() => onJump(item.id)}
+          >
+            {item.label}
+          </a>
+        ))}
+      </div>
+      <PartBlock id="dpart1" title="① 市场行为影响" lines={data.part1} open={Boolean(openParts.dpart1)} onToggle={() => onTogglePart('dpart1')} />
+      <PartBlock id="dpart2" title="② 自身炒作逻辑" lines={data.part2} open={Boolean(openParts.dpart2)} onToggle={() => onTogglePart('dpart2')} />
+      <PartBlock id="dpart3" title="③ 短线交易策略" lines={data.part3} open={Boolean(openParts.dpart3)} onToggle={() => onTogglePart('dpart3')} />
+      {sources.length ? (
+        <div className="card">
+          <h3>本股档案资料来源</h3>
+          <ul style={{ paddingLeft: 18, fontSize: 12, lineHeight: 1.9 }}>
+            {sources.map((source, index) => <li key={index}>{htmlText(source)}</li>)}
+          </ul>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+function CandidateChip({ candidate, onPick }: { candidate: Candidate; onPick: (candidate: Candidate) => void }) {
+  return (
+    <span className="cand" onClick={() => onPick(candidate)}>
+      <span className={'mk ' + htmlText(candidate.market)}>{candidate.market === 'hk' ? '港' : 'A'}</span>
+      {htmlText(candidate.name) + ' ' + htmlText(candidate.code)}
+    </span>
+  );
+}
+
+export default function DiagnosisPanel() {
+  const diag = useDiagnosis();
+  const [openParts, setOpenParts] = useState<Record<string, boolean>>({});
+
+  const jumpTo = useCallback((id: string) => {
+    setOpenParts((prev) => ({ ...prev, [id]: true }));
+    requestAnimationFrame(() => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.scrollIntoView();
+      }
+    });
+  }, []);
+
+  const togglePart = useCallback((id: string) => {
+    setOpenParts((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
+
+  const runDiagnosis = useCallback((explicit?: string) => {
+    const q = (explicit || diag.query).trim();
+    if (!q) {
+      window.alert(EMPTY_QUERY_ALERT);
+      return;
+    }
+    setOpenParts({});
+    diag.diagnose(q);
+  }, [diag]);
+
+  const pickCandidate = useCallback((candidate: Candidate) => {
+    diag.fill(candidate.name);
+    diag.hideCandidates();
+    setOpenParts({});
+    diag.diagnose(candidate.code);
+  }, [diag]);
+
+  const quickDiag = useCallback((name: string) => {
+    diag.fill(name);
+    setOpenParts({});
+    diag.diagnose(name);
+  }, [diag]);
+
+  const phase: DiagnosisPhase = diag.phase;
+
+  return (
+    <>
+      <div className="card">
+        <h2>个股诊断（支持股票名称或代码）</h2>
+        <div className="searchbox">
+          <input
+            id="diag-input"
+            type="text"
+            autoComplete="off"
+            placeholder="输入股票名称或代码，如 招商银行 / 00700 / 中芯国际"
+            value={diag.query}
+            onChange={(event) => diag.changeQuery(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                runDiagnosis();
+              }
+            }}
+          />
+          <button onClick={() => runDiagnosis()}>诊断</button>
+        </div>
+        <div className="suggest" id="suggest-box">
+          {diag.candidates.map((candidate) => (
+            <CandidateChip key={candidate.market + candidate.code} candidate={candidate} onPick={pickCandidate} />
+          ))}
+        </div>
+        <div className="quick">
+          快捷：
+          {QUICK_NAMES.map((name) => (
+            <a key={name} onClick={() => quickDiag(name)}>{name}</a>
+          ))}
+        </div>
+        <div className={phase === 'loading' ? 'spinner show' : 'spinner'} id="diag-spinner">
+          {SPINNER_TEXT}
+        </div>
+        <div className="result" id="diag-result">
+          {phase === 'failed' ? <p className="muted">{diag.failure}</p> : null}
+          {phase === 'ready' && diag.result ? (
+            <DiagnosisResult data={diag.result} openParts={openParts} onTogglePart={togglePart} onJump={jumpTo} />
+          ) : null}
+        </div>
+      </div>
+      <div className="card">
+        <h2>诊断输出说明</h2>
+        <div className="lead">
+          诊断不是行情字段罗列，而是先给这只票「打标签」，再按<b>产业链位置 → 利润空间与想象力 → 客户/股东绑定 → 股价驱动链条 → 逻辑明牌度 → 弹性对比 → 指数关联与资金参与方式 → 板块内位置 → 估值与位置 → 核心风险</b>展开，
+          最后把前面两部分的结论推演成不同走势下的交易策略。档案库已收录的个股走本地深度档案；未收录的个股会自动联网抓取东财 F10 的真实主营构成、财务、十大股东、核心题材，生成个股级画像，而非行业泛推。
+        </div>
+        <ul style={{ paddingLeft: 18, fontSize: 13, color: '#374151', lineHeight: 1.9 }}>
+          <li><b>① 市场行为影响</b>：参考当日《收盘报告》与《政策舆情雷达》，拆出主线虹吸、政策语境、风险偏好三条路径。</li>
+          <li><b>② 自身炒作逻辑</b>：个股级深度画像，含一句话本质、客户绑定、锚定龙头、股性与资金参与方式。</li>
+          <li><b>③ 短线交易策略</b>：判断当前交易位置，分三种情景给条件 + 动作 + 分仓 + 止盈止损 + 失效条件。</li>
+        </ul>
+      </div>
+    </>
+  );
+}

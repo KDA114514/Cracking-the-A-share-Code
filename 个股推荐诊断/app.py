@@ -8,7 +8,7 @@
 
 双击「启动.bat」即可打开。
 """
-import json, os, re, time, datetime, urllib.request, urllib.parse
+import json, os, re, gzip, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP)
@@ -32,7 +32,10 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode(decode, 'ignore')
+        raw = r.read()
+    if raw[:2] == b'\x1f\x8b':
+        raw = gzip.decompress(raw)
+    return raw.decode(decode, 'ignore')
 
 
 # ---------------- 名称 / 代码解析 ----------------
@@ -603,7 +606,7 @@ def tencent_stock(code):
 
 def f10_industry(code):
     try:
-        pref = 'SH' if code[0] == '6' else 'SZ'
+        pref = 'BJ' if code[0] in '489' else ('SH' if code[0] == '6' else 'SZ')
         d = json.loads(http_get(
             f"https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code={pref}{code}",
             {'Referer': 'https://emweb.securities.eastmoney.com/'}))
