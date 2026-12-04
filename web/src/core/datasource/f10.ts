@@ -52,8 +52,9 @@ export class F10 {
   async industry(code: string): Promise<IndustryData> {
     try {
       // The legacy industry-only endpoint uses SH/SZ prefixes even for Beijing codes.
+      // emweb may gzip regardless of Accept-Encoding, so ask the client to decompress.
       const prefix = code.startsWith('6') ? 'SH' : 'SZ'
-      const data = object(await this.http.json(BASE + 'CompanySurvey/PageAjax?code=' + prefix + code, { referer: F10_REFERER }))
+      const data = object(await this.http.json(BASE + 'CompanySurvey/PageAjax?code=' + prefix + code, { referer: F10_REFERER, gzip: true }))
       const basic = rows(data.jbzl)[0] ?? {}
       const industry3 = str(basic.EM2016)
       return { industry3, industry_short: industry3.split('-').at(-1) ?? '', csrc: str(basic.INDUSTRYCSRC1) }
