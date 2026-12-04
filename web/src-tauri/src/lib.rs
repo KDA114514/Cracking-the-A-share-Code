@@ -37,6 +37,7 @@ fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
     };
 
     #[cfg(desktop)]
+    #[cfg(desktop)]
     if std::env::args().any(|arg| arg == "--secondary-monitor") {
         match window.primary_monitor() {
             Ok(Some(primary)) => {
