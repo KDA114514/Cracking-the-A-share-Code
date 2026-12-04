@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>玩转A股 · 个股推荐 / 诊断</title>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#fff; --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb;
+    --up:#d43b3b; --down:#0a8f5b; --accent:#1a5fb4; --accent-bg:#eef4fb;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 0 14px}
+  .brand{font-size:16px;font-weight:700}
+  .brand small{font-weight:400;color:var(--sub);margin-left:8px;font-size:12px}
+  .tabs{display:flex;gap:8px}
+  .tab{padding:9px 20px;border-radius:8px;cursor:pointer;background:#fff;border:1px solid var(--line);color:var(--sub);font-weight:600;transition:.15s}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .page{display:none}
+  .page.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .card h2{font-size:16px;margin-bottom:12px;padding-left:10px;border-left:4px solid var(--accent)}
+  .card h3{font-size:14px;margin:10px 0 8px;color:#111}
+  .muted{color:var(--sub);font-size:12.5px}
+  .up{color:var(--up);font-weight:600}
+  .down{color:var(--down);font-weight:600}
+  .lead{background:var(--accent-bg);border:1px solid #d6e4f5;border-radius:10px;padding:12px 15px;margin-bottom:16px;font-size:13px;line-height:1.8}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fafbfc;color:var(--sub);font-weight:600;white-space:nowrap}
+  .badge{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;color:#fff}
+  .c1{background:#0a8f5b}.c2{background:#b06a00}.c3{background:#d43b3b}.c4{background:#1a5fb4}
+  .cat{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px}
+  .cat .h{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+  .cat .h b{font-size:15px}
+  .cat .h .t{font-size:12px;color:var(--sub)}
+  .stock{border:1px solid var(--line);border-radius:9px;padding:12px 14px;margin-top:12px;background:#fff}
+  .stock .sname{font-weight:700;font-size:14.5px}
+  .stock .scode{color:var(--sub);font-size:12px;margin-left:5px}
+  .stock .tag2{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#eef2f9;color:#1a5fb4;margin:6px 0}
+  .stock .row{font-size:13px;margin:6px 0;line-height:1.8}
+  .stock .row .k{color:var(--sub);font-weight:600;margin-right:6px}
+  .stock .src{font-size:11.5px;color:var(--sub);margin-top:8px;line-height:1.7;border-top:1px dashed var(--line);padding-top:7px}
+  .searchbox{display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap}
+  .searchbox input{flex:1;min-width:260px;padding:11px 14px;border:1px solid var(--line);border-radius:8px;font-size:15px;outline:none}
+  .searchbox input:focus{border-color:var(--accent)}
+  .searchbox button{padding:11px 24px;background:var(--accent);color:#fff;border:none;border-radius:8px;font-size:15px;font-weight:600;cursor:pointer}
+  .searchbox button:hover{opacity:.88}
+  .suggest{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+  .suggest .cand{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;font-size:13px}
+  .suggest .cand:hover{border-color:var(--accent);background:var(--accent-bg)}
+  .suggest .cand .mk{font-size:11px;padding:0 6px;border-radius:4px;color:#fff;font-weight:600}
+  .suggest .cand .mk.a{background:#1a5fb4}
+  .suggest .cand .mk.hk{background:#0a8f5b}
+  .quick{font-size:12px;color:var(--sub);margin-bottom:14px}
+  .quick a{color:var(--accent);cursor:pointer;margin-right:12px;text-decoration:none}
+  .result .part{border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:14px;background:#fff}
+  .result .part h3{font-size:15px;margin-bottom:10px;color:var(--accent);padding-left:9px;border-left:3px solid var(--accent);cursor:pointer}
+  .result .part h3::before{content:'▾ ';color:var(--sub)}
+  .result .part.closed h3::before{content:'▸ '}
+  .result .part.closed p,.result .part.closed .muted{display:none}
+  .result .part.closed h3{margin-bottom:0}
+  .diag-toc{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;position:sticky;top:8px;z-index:30;background:var(--bg);padding:6px 0}
+  .diag-toc a{font-size:12.5px;color:var(--accent);background:var(--accent-bg);border:1px solid #d6e4f5;border-radius:14px;padding:5px 12px;text-decoration:none;cursor:pointer}
+  .diag-toc a:hover{background:var(--accent);color:#fff}
+  .result .part p{font-size:13.5px;line-height:1.9;margin-bottom:11px;color:#28303c}
+  .result .part p:last-child{margin-bottom:0}
+  .kvline{margin:5px 0;font-size:13px}
+  .kvline .k{color:var(--sub);font-weight:600}
+  .spinner{display:none;margin:10px 0;color:var(--sub)}
+  .spinner.show{display:block}
+  .foot{font-size:12px;color:var(--sub);border-top:1px solid var(--line);margin-top:24px;padding-top:16px;line-height:1.9}
+  .srcline{font-size:11.5px;color:var(--sub);margin-top:10px;line-height:1.8}
+  .note{font-size:12px;color:var(--sub);margin-top:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">玩转A股 · 个股推荐 / 诊断系统 <small>本地程序 · 行情：新浪 / 东财 / 腾讯 · 档案：stock_kb.py</small></div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('rec')">推荐系统</div>
+      <div class="tab" onclick="switchTab('diag')">诊断系统</div>
+    </div>
+  </div>
+
+  <!-- ============ 推荐系统 ============ -->
+  <div class="page active" id="page-rec">
+    <div class="card">
+      <h2>推荐标的池（四类）</h2>
+      <div class="muted" id="rec-updated">正在加载推荐池…</div>
+      <div id="rec-basis"></div>
+      <div id="rec-body"></div>
+    </div>
+    <div class="card">
+      <h2>类型定义与更新频率</h2>
+      <table>
+        <tr><th>类型</th><th>判断重心</th><th>例行更新</th></tr>
+        <tr><td>类型1 错杀·左侧配置</td><td>不追求确定性，重点是资金尚未为「错杀 + 潜在预期」买单</td><td>仅每周日晚</td></tr>
+        <tr><td>类型2 预期未充分兑现</td><td>重点是不确定性——预期未结束、逻辑未完全明牌</td><td>仅每周日晚</td></tr>
+        <tr><td>类型3 右侧趋势启动</td><td>政策/舆情/资金/消息共振，能走中长期主升即可</td><td>周一~周四 + 周日</td></tr>
+        <tr><td>类型4 短线高胜率</td><td>更明确的确定性：情绪 / 资金轮动 / 政策导向 / 补涨超跌反弹</td><td>周一~周四 + 周日</td></tr>
+      </table>
+      <div class="note">与《政策与预期舆情雷达》同步：周一~周四 + 周日 21:30，周五/周六不运行，法定节假日跳过。</div>
+    </div>
+  </div>
+
+  <!-- ============ 诊断系统 ============ -->
+  <div class="page" id="page-diag">
+    <div class="card">
+      <h2>个股诊断（支持股票名称或代码）</h2>
+      <div class="searchbox">
+        <input id="diag-input" type="text" autocomplete="off"
+               placeholder="输入股票名称或代码，如 招商银行 / 00700 / 中芯国际"
+               oninput="onSuggest(this.value)"
+               onkeydown="if(event.key==='Enter')runDiag()">
+        <button onclick="runDiag()">诊断</button>
+      </div>
+      <div class="suggest" id="suggest-box"></div>
+      <div class="quick">快捷：
+        <a onclick="quickDiag('通富微电')">通富微电</a>
+        <a onclick="quickDiag('泛微网络')">泛微网络</a>
+        <a onclick="quickDiag('国电南瑞')">国电南瑞</a>
+        <a onclick="quickDiag('东方电子')">东方电子</a>
+        <a onclick="quickDiag('凯赛生物')">凯赛生物</a>
+      </div>
+      <div class="spinner" id="diag-spinner">诊断中：正在解析名称、抓取实时行情、装配个股档案并生成长文…</div>
+      <div class="result" id="diag-result"></div>
+    </div>
+    <div class="card">
+      <h2>诊断输出说明</h2>
+      <div class="lead">
+        诊断不是行情字段罗列，而是先给这只票「打标签」，再按<b>产业链位置 → 利润空间与想象力 → 客户/股东绑定 → 股价驱动链条 → 逻辑明牌度 → 弹性对比 → 指数关联与资金参与方式 → 板块内位置 → 估值与位置 → 核心风险</b>展开，
+        最后把前面两部分的结论推演成不同走势下的交易策略。档案库已收录的个股走本地深度档案；未收录的个股会自动联网抓取东财 F10 的真实主营构成、财务、十大股东、核心题材，生成个股级画像，而非行业泛推。
+      </div>
+      <ul style="padding-left:18px;font-size:13px;color:#374151;line-height:1.9">
+        <li><b>① 市场行为影响</b>：参考当日《收盘报告》与《政策舆情雷达》，拆出主线虹吸、政策语境、风险偏好三条路径。</li>
+        <li><b>② 自身炒作逻辑</b>：个股级深度画像，含一句话本质、客户绑定、锚定龙头、股性与资金参与方式。</li>
+        <li><b>③ 短线交易策略</b>：判断当前交易位置，分三种情景给条件 + 动作 + 分仓 + 止盈止损 + 失效条件。</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>免责声明</b>：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。
+  </div>
+</div>
+
+<script>
+var CATS = {
+  '1':{label:'类型1 · 错杀·尚处左侧配置区间', cls:'c1'},
+  '2':{label:'类型2 · 炒作逻辑与预期未充分兑现', cls:'c2'},
+  '3':{label:'类型3 · 右侧趋势启动/放量启动', cls:'c3'},
+  '4':{label:'类型4 · 短线高胜率/盈亏比尚可', cls:'c4'}
+};
+
+function esc(s){
+  return (s === null || s === undefined ? '' : String(s))
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function chgCls(c){ return String(c||'').trim().indexOf('-') === 0 ? 'down' : 'up'; }
+
+function switchTab(t){
+  var tabs = document.querySelectorAll('.tab');
+  for(var i=0;i<tabs.length;i++){
+    tabs[i].classList.toggle('active', (t==='rec' && i===0) || (t==='diag' && i===1));
+  }
+  document.getElementById('page-rec').classList.toggle('active', t==='rec');
+  document.getElementById('page-diag').classList.toggle('active', t==='diag');
+  if(t==='rec' && !window._recLoaded){ loadRec(); }
+}
+
+function loadRec(){
+  fetch('/api/recommend').then(function(r){ return r.json(); }).then(function(d){
+    window._recLoaded = true;
+    var body = document.getElementById('rec-body');
+    var upd = document.getElementById('rec-updated');
+    var bas = document.getElementById('rec-basis');
+    if(!d.ok){ body.innerHTML = '<p class="muted">'+esc(d.msg)+'</p>'; return; }
+    var pool = d.pool;
+    if(!pool || !pool.categories){
+      body.innerHTML = '<p class="muted">推荐池尚未生成（等周日/交易日定时任务生成后自动展示）。</p>';
+      return;
+    }
+    upd.textContent = '最近更新：' + (pool.updatedAt || '—') + '　|　数据截至：' + (pool.asof || '—');
+    if(pool.basis){
+      var b = pool.basis;
+      bas.innerHTML = '<div class="lead">依据：<b>'+esc(b.closeReport)+'</b> + <b>'+esc(b.policyRadar)+'</b>。'
+        + esc(b.note) + '<br>行情：'+esc(b.quoteSource)+'。外部检索：'+esc(b.research)+'。</div>';
+    }
+    var html = '';
+    var keys = ['1','2','3','4'];
+    for(var ki=0;ki<keys.length;ki++){
+      var k = keys[ki];
+      var c = pool.categories[k];
+      if(!c){ continue; }
+      html += '<div class="cat"><div class="h"><div><span class="badge '+CATS[k].cls+'">'+k+'</span> <b>'+esc(CATS[k].label)+'</b></div>'
+            + '<span class="t">更新于 '+esc(c.updatedAt||'—')+' · '+esc(c.rule||'')+'</span></div>'
+            + '<div class="muted">'+esc(c.definition||'')+'</div>';
+      var stocks = c.stocks || [];
+      if(!stocks.length){ html += '<div class="muted">本类暂无标的</div></div>'; continue; }
+      for(var si=0;si<stocks.length;si++){
+        var s = stocks[si];
+        var cls = chgCls(s.chg);
+        html += '<div class="stock"><span class="sname">'+esc(s.name)+'</span>'
+              + '<span class="scode">（'+esc(s.code)+'）</span>'
+              + (s.price ? '<span class="'+cls+' scode">'+esc(s.price)+' 元 / '+esc(s.chg)+'</span>' : '')
+              + '<div class="tag2">'+esc(s.tag||'')+'</div>'
+              + '<div class="row"><span class="k">推荐理由</span>'+esc(s.logic)+'</div>'
+              + (s.catalyst ? '<div class="row"><span class="k">催化 / 验证</span>'+esc(s.catalyst)+'</div>' : '')
+              + (s.risk ? '<div class="row"><span class="k">风险</span>'+esc(s.risk)+'</div>' : '')
+              + '<div class="src">来源：'+esc(s.source||'')+'</div></div>';
+      }
+      html += '</div>';
+    }
+    // 调出提醒：兑现预期/走出修复/破位/见顶/逻辑动摇而移出推荐区的标的
+    var removed = pool.removed || [];
+    if(removed.length){
+      html += '<div class="cat" style="border-color:#d6e4f5;background:#fbfcfe"><div class="h">'
+            + '<div><span class="badge c4">已调出</span> <b>调出提醒</b></div>'
+            + '<span class="t">这些标的已移出推荐区，仅供追踪参考，不代表继续推荐</span></div>';
+      for(var ri=0;ri<removed.length;ri++){
+        var r = removed[ri];
+        html += '<div class="stock"><span class="sname">'+esc(r.name)+'</span>'
+              + '<span class="scode">（'+esc(r.code)+'）</span>'
+              + '<div class="row"><span class="k">调出原因</span>'+esc(r.reason||'')+'</div>'
+              + (r.note ? '<div class="row"><span class="k">说明</span>'+esc(r.note)+'</div>' : '')
+              + '<div class="src">调出于 '+esc(r.removedAt||'—')+' · 原类型 '+esc(r.cat||'')+'</div></div>';
+      }
+      html += '</div>';
+    }
+    body.innerHTML = html;
+  }).catch(function(e){ document.getElementById('rec-body').innerHTML = '<p class="muted">加载失败：'+esc(e)+'</p>'; });
+}
+
+function loadSuggest(){
+  // 候选列表改为输入时按 q 实时拉取，见 onSuggest / renderSuggest
+}
+
+var _sgTimer = null;
+function onSuggest(v){
+  clearTimeout(_sgTimer);
+  var q = (v || '').trim();
+  if(!q){ hideSuggest(); return; }
+  _sgTimer = setTimeout(function(){
+    fetch('/api/suggest?q='+encodeURIComponent(q)).then(function(r){ return r.json(); })
+      .then(function(d){ renderSuggest(d.candidates || []); }).catch(function(){});
+  }, 250);
+}
+
+function renderSuggest(cands){
+  var box = document.getElementById('suggest-box');
+  if(!cands || !cands.length){ box.innerHTML = ''; return; }
+  var h = '';
+  for(var i=0;i<cands.length;i++){
+    var c = cands[i];
+    h += '<span class="cand" data-code="'+esc(c.code)+'" data-name="'+esc(c.name)+'">'
+       + '<span class="mk '+esc(c.market)+'">'+(c.market==='hk'?'港':'A')+'</span>'
+       + esc(c.name)+' '+esc(c.code)+'</span>';
+  }
+  box.innerHTML = h;
+}
+
+function hideSuggest(){ document.getElementById('suggest-box').innerHTML = ''; }
+
+document.getElementById('suggest-box').addEventListener('click', function(e){
+  var t = e.target.closest('.cand');
+  if(!t){ return; }
+  document.getElementById('diag-input').value = t.getAttribute('data-name');
+  hideSuggest();
+  runDiag(t.getAttribute('data-code'));
+});
+
+function quickDiag(name){
+  document.getElementById('diag-input').value = name;
+  runDiag();
+}
+
+function runDiag(code){
+  var q = (code || document.getElementById('diag-input').value).trim();
+  if(!q){ alert('请输入股票名称或 6 位 A 股代码'); return; }
+  document.getElementById('diag-spinner').classList.add('show');
+  document.getElementById('diag-result').innerHTML = '';
+  fetch('/api/diagnose?q='+encodeURIComponent(q)).then(function(r){ return r.json(); }).then(function(d){
+    document.getElementById('diag-spinner').classList.remove('show');
+    if(!d.ok){ document.getElementById('diag-result').innerHTML = '<p class="muted">'+esc(d.msg)+'</p>'; return; }
+    renderDiag(d);
+  }).catch(function(e){
+    document.getElementById('diag-spinner').classList.remove('show');
+    document.getElementById('diag-result').innerHTML = '<p class="muted">请求失败：'+esc(e)+'</p>';
+  });
+}
+
+function renderDiag(d){
+  var q = d.quote, x = d.extra || {};
+  var html = '<div class="card" style="margin-bottom:14px"><h2>'+esc(d.name)+'（'+esc(d.code)+'）</h2>';
+  if(q){
+    var cls = q.chg_pct >= 0 ? 'up' : 'down';
+    html += '<div class="kvline"><span class="k">现价</span> <b class="'+cls+'">'+q.price.toFixed(2)+'</b> '
+          + '<span class="'+cls+'">'+(q.chg>=0?'+':'')+q.chg.toFixed(2)+' / '+(q.chg>=0?'+':'')+q.chg_pct.toFixed(2)+'%</span>'
+          + ' &nbsp;|&nbsp; 昨收 '+q.prev_close.toFixed(2)+' &nbsp;|&nbsp; 成交额 '+(q.amount? (q.amount/1e8).toFixed(2)+'亿' : '—')
+          + ' &nbsp;|&nbsp; 数据时点 '+esc(d.asof)+'</div>';
+  }else{
+    html += '<div class="kvline muted">实时行情未获取（非交易时段或接口限流），档案与逻辑部分不受影响。数据时点：'+esc(d.asof)+'</div>';
+  }
+  html += '<div class="kvline"><span class="k">行业</span> '+esc(x.industry||'—')+' &nbsp;|&nbsp; <span class="k">板块</span> '+esc(x.board||'—')
+        + ' &nbsp;|&nbsp; <span class="k">总市值</span> '+esc(x.total_mv||'—')+'（'+esc(x.mv_class||'—')+'）'
+        + ' &nbsp;|&nbsp; <span class="k">PE</span> '+esc(x.pe==null?'—':x.pe)+'（'+esc(x.pe_level||'—')+'）'
+        + ' &nbsp;|&nbsp; <span class="k">PB</span> '+esc(x.pb==null?'—':x.pb)
+        + ' &nbsp;|&nbsp; <span class="k">换手率</span> '+esc(x.turnover==null?'—':x.turnover+'%')+'</div>';
+  var modeText = d.kb_mode === 'dynamic' ? '个股级画像（联网动态抓取）' : (d.deep ? '个股级深度档案（本地知识库）' : '行业口径推演（暂无个股级资料）');
+  html += '<div class="kvline muted">识别方式：'+esc(d.resolve||'—')+'　|　档案：'+modeText+'</div>';
+  html += '</div>';
+
+  html += '<div class="diag-toc">'
+        + '<a href="#dpart1">① 市场行为影响</a>'
+        + '<a href="#dpart2">② 自身炒作逻辑</a>'
+        + '<a href="#dpart3">③ 短线交易策略</a>'
+        + '</div>';
+  html += partBlock('dpart1', '① 市场行为影响', d.part1);
+  html += partBlock('dpart2', '② 自身炒作逻辑', d.part2);
+  html += partBlock('dpart3', '③ 短线交易策略', d.part3);
+
+  if(d.kb_sources && d.kb_sources.length){
+    var sl = '';
+    for(var i=0;i<d.kb_sources.length;i++){ sl += '<li>'+esc(d.kb_sources[i])+'</li>'; }
+    html += '<div class="card"><h3>本股档案资料来源</h3><ul style="padding-left:18px;font-size:12px;line-height:1.9">'+sl+'</ul></div>';
+  }
+  document.getElementById('diag-result').innerHTML = html;
+}
+
+// 可折叠分区：初始只显示标题；点标题展开/收起
+function partBlock(id, title, lines){
+  var h = '<div class="part closed" id="'+esc(id)+'"><h3>'+esc(title)+'</h3>';
+  if(!lines || !lines.length){ return h + '<p class="muted">暂无内容</p></div>'; }
+  for(var i=0;i<lines.length;i++){ h += '<p>'+esc(lines[i])+'</p>'; }
+  return h + '</div>';
+}
+
+// 事件委托：标题折叠 + 目录速达（先展开目标分区再跳转）
+document.getElementById('diag-result').addEventListener('click', function(e){
+  var t = e.target.closest('.part h3');
+  if(t){ t.closest('.part').classList.toggle('closed'); return; }
+  var a = e.target.closest('.diag-toc a');
+  if(a){
+    var el = document.getElementById(a.getAttribute('href').slice(1));
+    if(el){ el.classList.remove('closed'); }
+  }
+});
+
+loadRec();
+loadSuggest();
+</script>
+</body>
+</html>

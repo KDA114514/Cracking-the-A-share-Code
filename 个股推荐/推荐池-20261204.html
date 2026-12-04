@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个股推荐池 · 2026年12月4日（周五）</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1f2937;--sub:#6b7280;--line:#e5e7eb;
+        --up:#d43b3b;--down:#0a8f5b;--accent:#1a5fb4;--accent-bg:#eef4fb;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;padding:6px 0 14px}
+  .brand{font-size:17px;font-weight:700}
+  .brand small{font-weight:400;color:var(--sub);margin-left:8px;font-size:12.5px}
+  .meta{font-size:12px;color:var(--sub);text-align:right}
+  .lead{background:var(--accent-bg);border:1px solid #d6e4f5;border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  .lead .concl{font-size:15px;font-weight:600;line-height:1.8;margin-bottom:10px}
+  .lead b{color:var(--accent)}
+  .lead ol{margin:8px 0 0 20px}
+  .lead li{margin-bottom:9px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .card h2{font-size:17px;margin-bottom:12px;padding-left:10px;border-left:4px solid var(--accent);color:#111}
+  .card h3{font-size:15px;margin:14px 0 8px;color:#111}
+  .up{color:var(--up);font-weight:600}
+  .down{color:var(--down);font-weight:600}
+  .muted{color:var(--sub);font-size:12.5px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top;word-break:break-word;overflow-wrap:anywhere}
+  th{background:#fafbfc;color:var(--sub);font-weight:600;white-space:normal}
+  .cathead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+  .cathead b{font-size:16px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;color:#fff}
+  .c1{background:#0a8f5b}.c2{background:#b06a00}.c3{background:#d43b3b}.c4{background:#1a5fb4}
+  .item{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;background:#fff}
+  .item h3{margin:0 0 8px;font-size:15px;color:#111;line-height:1.55}
+  .item h3 .code{color:var(--sub);font-size:12.5px;font-weight:400;margin-left:4px}
+  .item h3 .px{font-size:13px;margin-left:6px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#eef2f9;color:#1a5fb4;margin-bottom:8px}
+  .kv{margin:6px 0;font-size:13px}
+  .kv .k{color:var(--sub);font-weight:600;margin-right:6px}
+  .src{font-size:11.5px;color:var(--sub);margin-top:8px;line-height:1.7}
+  .note{font-size:12px;color:var(--sub);margin-top:8px}
+  .warn{background:#fff8f0;border:1px solid #f3d9b5;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.85}
+  .disclaimer{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:12.5px;color:#4b5563;line-height:1.9}
+  .foot{font-size:12px;color:var(--sub);border-top:1px solid var(--line);margin-top:24px;padding-top:16px;line-height:1.85}
+  /* 目录 */
+  .mini-toc{position:sticky;top:8px;z-index:40;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:5px}
+  .mini-toc a{font-size:12px;color:var(--sub);background:#f0f2f5;padding:3px 10px;border-radius:12px;white-space:nowrap}
+  .mini-toc a:hover{background:var(--accent);color:#fff}
+  /* 可折叠股票条目 */
+  .item h3{cursor:pointer}
+  .item h3::before{content:'▾ ';color:var(--sub)}
+  .item.closed h3::before{content:'▸ '}
+  .item.closed .tag,.item.closed .kv,.item.closed .src{display:none}
+  /* 顶部标题 / 目录折叠按钮 */
+  .fold-btn{font-size:12px;line-height:1;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 11px;cursor:pointer;font-family:inherit}
+  .fold-btn:hover{color:var(--accent);border-color:#c9d6e6}
+  .topbar.hdr-closed .meta,.topbar.hdr-closed .brand small{display:none}
+  .mini-toc .toc-btn{font-size:12px;font-weight:700;color:var(--accent);background:#e7edf6;border:1px solid var(--line);border-radius:12px;padding:3px 10px;cursor:pointer;font-family:inherit}
+  .mini-toc.toc-closed a{display:none}
+  @media(max-width:720px){
+    /* 移动端表格：略加宽 + 可横向拖动查看被遮挡列（不改变桌面端） */
+    .card{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    table{min-width:500px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">个股推荐池<small>2026年12月4日 · 周五 · 数据截至 12-04 收盘</small></div>
+    <div class="meta">更新时点：2026-12-04 21:45（GMT+8）<br>共 4 类 / 11 只标的（类型 1、2 今日破例更新）</div>
+    <button class="fold-btn" id="hdrBtn" type="button">收起标题 ▲</button>
+  </div>
+  <div class="mini-toc">
+    <button class="toc-btn" type="button">目录 ▾</button>
+    <a href="#lead">首屏结论</a>
+    <a href="#cat1">类型1 错杀</a>
+    <a href="#cat2">类型2 预期</a>
+    <a href="#removed">调出提醒</a>
+    <a href="#cat3">类型3 右侧</a>
+    <a href="#cat4">类型4 短线</a>
+    <a href="#rules">更新规则</a>
+    <a href="#sources">来源清单</a>
+  </div>
+  <div class="lead" id="lead">
+    <div class="concl">一句话结论：今天是<b>「日韩黑色星期五 → 全球 AI 硬件链踩踏 → A 股 β 风险集中释放」</b>的极端冰点日（沪指 -1.24%、深成指 -3.03%、创业板 -4.48%、全市场超 5000 股下跌），但<b>央行 8000 亿买断式逆回购加量 3000 亿（政策雷达首屏 TOP1）今日落地</b>，资金抱团「银行 + 白酒 + 家电」三条防御主线——本期右侧（类型 3）与确定性（类型 4）都落在<b>流动性受益的防御资产</b>，而非仍在踩踏的算力 / CPO / 电子特气。</div>
+    <ol>
+      <li><b>右侧主线（类型 3）在防御资产：</b>贵州茅台创近 10 个月新高（+1.89%）、建设银行放量 +3.14%、美的集团领涨家电（+3.58%、白色家电主力净流入居首）——三条线各自有「硬催化 + 资金流入」共振，且都承接 12-03《收盘简报》「高位成长退潮、资金高低切换」的结论，是成长退潮后的主要资金承接方向。</li>
+      <li><b>确定性最高（类型 4）在流动性落地：</b>政策雷达首屏 TOP1「央行 8000 亿买断式逆回购加量 3000 亿」今日已兑现，农业银行主力净流入 2.27 亿居全行业第一，是「政策已落地 + 资金已进场」双确定的标的；格力电器在家电板块领涨下滞涨，属确定性补涨。</li>
+      <li><b>口径必须分列、不能静默择一：</b>12-03 推荐的电子特气（中船特气）今日 -15.59%、华特气体跌超 15%，恰好兑现了当时标注的「短线超买回落」风险；今日「银行 / 白酒逆势上涨」与「成长踩踏」方向相反，本文分别标注时点，不把防御反弹写成成长右侧。</li>
+    </ol>
+    <div class="muted" style="margin-top:10px">本期为<b>周五破例全量更新</b>：按设计规范周五本不运行，此为手动补更。类型 1 / 2 按当日（12-04）收盘重新筛选并刷新价格（原类型1 国电南瑞因「错杀已修复」调出，见「调出提醒」）；类型 3 / 4 每次运行更新，本次基于当日（12-04）数据重新选股。</div>
+  </div>
+  <div class="card">
+    <h2>更新依据与数据口径</h2>
+    <table>
+      <tr><th style="width:130px">依据</th><th>内容</th></tr>
+      <tr><td>今日收盘点评</td><td>收盘报告/收盘简报-20261204.html（2026-12-04 生成，当日收盘语境）</td></tr>
+      <tr><td>政策舆论雷达</td><td>政策舆情报告/政策舆情雷达-20261203.html（滚动48小时窗口，截止 2026-12-03 19:30；周五政策雷达按规范不运行，沿用 12-03 为核心政策语境）</td></tr>
+      <tr><td>行情时点</td><td>财联社 / 证券时报·数据宝 / 新华财经 / 东方财富Choice / 21世纪经济报道 / 新浪财经 结构化行情，时点 2026-12-04 收盘</td></tr>
+      <tr><td>外部检索</td><td>domain_search → WebSearch 多源检索（央行公告 / 省商务厅公告 / 券商研报 / 东财资金流 / 财联社收盘复盘）</td></tr>
+      <tr><td>更新类型</td><td>周五破例全量更新。类型1/类型2 按 12-04 收盘重新筛选并刷新价格；类型3/类型4 每次运行更新，本次基于 12-04 当日数据重新选股。</td></tr>
+    </table>
+    <div class="note">数据源降级说明：本会话无已连接的金融行情类 MCP，按路由降级为 domain_search → WebSearch 多源检索 + 官方文件/券商研报/公司公告核验，行情由财联社/证券时报·数据宝/新华财经/东方财富提供；所有关键数据均标注来源与时点，二次转述数据标「需核实原文」。当日为极端冰点日（超 5000 股下跌），高胜率标的稀缺，类型 4 仅纳入 2 只（宁缺毋滥），已涨停的题材龙头（量子科技 / 华为链）因不符「盈亏比尚可」未纳入。</div>
+  </div>
+  <div class="card" id="cat1">
+    <div class="cathead"><div><span class="badge c1">类型 1</span> <b>错杀·尚处左侧配置区间</b></div>
+    <span class="muted">更新于 2026-12-04（周五破例） · 常规每周日晚更新</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：不追求确定性，重点是资金尚未为「错杀行为 + 潜在预期」买单</div>
+    <div class="item">
+      <h3>圣泉集团<span class="code">（605589）</span><span class="px down">26.95 元 / -6.91%</span></h3>
+      <div class="tag">非粮路线唯一百万吨级投产，12-04 随大盘杀跌再回左侧</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 26.95 元（-6.91%）。当日沪指 -1.24%、深成指 -3.03%、创业板指 -4.48%、超 5000 股下跌，属系统性杀跌而非个股利空，股价从 12-02 的 28.72 元回落至 26.95 元、重新贴近左侧区间。原逻辑不变：《生物制造产业发展"十五五"规划》（工信部联规〔2026〕227号）把「非粮原料生产使用量占比超 15%」写成 2030 年硬指标，并点名秸秆、玉米芯、蔗渣、林业废弃物及 CO/甲醇等一碳路线；A 股唯一把秸秆纤维素/半纤维素/木质素三素分离跑通到百万吨级商业化投产的是它（大庆项目，全球首个）。2026H1 生物质产品收入 5.42 亿、占营收 8.90%，市场仍按合成树脂股定价。PE-TTM 25.95、PB 2.05、总市值 228.1 亿。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>省级「十五五」生物制造专项规划与 10 个 500 亿集群名单（1 个季度内）；非粮路线产品进入首批新材料保险补偿目录</div>
+      <div class="kv"><span class="k">风险</span>生物质业务仅占营收 8.90%，短期业绩仍由树脂周期主导；券商提示 15% 指标现实兑现可能仅约 5%；非粮下游盈利模型待验证；12-04 单日 -6.91%，短线仍有惯性下探风险</div>
+      <div class="src">来源：工信部联规〔2026〕227号；政策雷达 2026-12-02；中信证券/华安证券 2026-12-01 研报；公司 2026 中报主营构成；东方财富/新浪财经行情，时点 2026-12-04 收盘</div>
+    </div>
+    <div class="item">
+      <h3>林洋能源<span class="code">（601222）</span><span class="px down">4.86 元 / -2.02%</span></h3>
+      <div class="tag">PB 0.65 的「卖铲人」，系统性杀跌里继续无人问津</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 4.86 元（-2.02%），跌幅小于创业板指（-4.48%），但仍处于长期低位。《指引》要求「虚拟电厂—聚合单元—聚合资源」分层注册、调节能力分级与计量结算，智能电表与用户侧采集终端是「可测、可控、可计量」的硬件前提——不管哪家运营商抢到资源，终端都得装，属规则落地本身受益的「卖铲人」。智能电表市占率行业前三，PB 0.65、PE-TTM 16.9、总市值 99.2 亿，是四类里估值安全垫最厚的一只；12-04 换手与成交额仍低（成交约 0.85 亿），资金尚未为虚拟电厂终端改造定价。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>各省注册细则里的计量/终端改造招标；《指引》明确的通信与网络安全配套要求落地</div>
+      <div class="kv"><span class="k">风险</span>电表招标价格竞争压制毛利；智能电表业务与虚拟电厂概念的业绩关联度需核实；低弹性在板块行情中大概率跑输</div>
+      <div class="src">来源：政策雷达 2026-12-02（发改办能源〔2026〕814号）；东方财富研究中心/券商产业链梳理 2026-12-02；东方财富/新浪财经行情，时点 2026-12-04 收盘</div>
+    </div>
+    <div class="item">
+      <h3>安科瑞<span class="code">（300286）</span><span class="px down">17.19 元 / -3.59%</span></h3>
+      <div class="tag">虚拟电厂「可测可控可计量」的微电网终端，跌回低估值区</div>
+      <div class="kv"><span class="k">推荐理由</span>《指引》要求聚合资源分层注册、调节能力分级与计量结算，用户侧电力监控与企业微电网是聚合资源接入的硬件与平台前提。公司主营企业微电网能效管理（电力监控、电能管理、电气安全），属规则落地受益的「卖铲人」环节。12-04 创业板指 -4.48% 的系统性杀跌中收 17.19 元（-3.59%），PE-TTM 17.65、PB 1.84、总市值 43.1 亿，估值处于自身低位；成交约 0.57 亿、资金关注度低，尚未因虚拟电厂政策被定价。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>各省注册细则与首批聚合单元名单；用户侧计量/终端改造招标；企业微电网项目订单落地</div>
+      <div class="kv"><span class="k">风险</span>43 亿小市值、流动性与波动风险；虚拟电厂订单占比与业绩弹性需核实；创业板系统性风险未完全释放</div>
+      <div class="src">来源：政策雷达 2026-12-02（发改办能源〔2026〕814号）；公司主营（企业微电网能效管理）；东方财富行情，时点 2026-12-04 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="cat2">
+    <div class="cathead"><div><span class="badge c2">类型 2</span> <b>炒作逻辑与预期未充分兑现</b></div>
+    <span class="muted">更新于 2026-12-04（周五破例） · 常规每周日晚更新</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：重点是不确定性——预期还没结束、逻辑还没完全明牌</div>
+    <div class="item">
+      <h3>凯赛生物<span class="code">（688065）</span><span class="px down">34.51 元 / -4.40%</span></h3>
+      <div class="tag">研发强度唯一越过 5% 红线，第二曲线尚未放量</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 34.51 元（-4.40%），随科创板（科创50 -2.75%）与合成生物板块调整，较 12-02 的 36.28 元继续回落。规划把「重点生产企业研发投入强度达 5%」写成门槛，它 2026 前三季研发 2.06 亿 / 营收 28.38 亿 = 7.25%，是 A 股少数明确越过红线的合成生物平台；太原已建成秸秆制乳酸产业化示范线。但第二曲线生物基聚酰胺 2026H1 收入仅 1.08 亿、占比 5.66%、10 万吨产能利用率不足 10%，「非粮路线 + 120 项标准话语权」这两层预期都还没坐实。PE-TTM 35.43、PB 1.39、总市值 248.9 亿；2026 前三季营收 28.38 亿(+11.51%)、归母 5.27 亿(+16.93%)、经营现金流 6.17 亿(+125.8%)。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>省级集群名单；太原秸秆制乳酸示范线规模化落地；聚酰胺产能利用率与 2.83 万吨库存去化</div>
+      <div class="kv"><span class="k">风险</span>行业普遍增收不增利，Q3 毛利率已降至 32.57%；估值仍计入较多政策预期；券商已下调 2026-2028 归母预测至 7.15/8.15/9.61 亿</div>
+      <div class="src">来源：《科创板日报》2026-10-30 三季报报道；公司 2026 三季报与投资者互动平台 2026-10-27；工信部联规〔2026〕227号；政策雷达 2026-12-02；东方财富/新浪财经行情，时点 2026-12-04 收盘</div>
+    </div>
+    <div class="item">
+      <h3>恒实科技<span class="code">（300513）</span><span class="px down">5.72 元 / -5.77%</span></h3>
+      <div class="tag">业务纯度最高、亏损无安全垫的纯「不确定性」</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 5.72 元（-5.77%），在创业板 -4.48% 的杀跌中继续放大了小市值波动。排他条款「同一聚合资源在同一合同周期内仅可与一家运营商确立调节服务或电能量代理关系」把分散负荷变成「先签先得」的稀缺资源，谁先有省级项目台账谁就有护城河。它是虚拟电厂业务纯度最高的标的之一，已落地 8 个省级项目、较早实现市场化交易盈利且不依赖电网体系。但公司仍亏损（PE-TTM -19.93）、总市值仅 17.9 亿、省级注册细则尚未出台——这正是「逻辑未明牌 + 高弹性 + 基本面无安全垫」的典型形态，契合本类型对不确定性的要求。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>各省注册细则与首批聚合单元名单；辅助服务市场新增虚拟电厂报价品种；机构调研热度延续</div>
+      <div class="kv"><span class="k">风险</span>公司仍亏损、PE 为负，无估值安全垫；17.9 亿小市值波动与流动性风险；纯题材弹性，业绩兑现周期长</div>
+      <div class="src">来源：政策雷达 2026-12-02（发改办能源〔2026〕814号）；国元证券等机构调研与研报 2026-11~12 转述；东方财富/新浪财经行情，时点 2026-12-04 收盘</div>
+    </div>
+    <div class="item">
+      <h3>金禾实业<span class="code">（002597）</span><span class="px down">21.79 元 / -1.45%</span></h3>
+      <div class="tag">自有固废做非粮乙醇，中试到工业化仍是「死亡之谷」</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 21.79 元（-1.45%），跌幅相对有限，市场仍把它当甜味剂周期股、而非纤维素乙醇标的。规划明确鼓励秸秆、玉米芯、蔗渣及 CO/甲醇/甲酸等一碳原料路线；它 2026-07 与苏州溿米完成「秸秆 + 糠醛渣」双原料纤维素乙醇千吨级中试，糖转化率、乙醇浓度、乙醇得率全面达标，且自有糠醛渣工业固废是别家没有的低成本原料，向可持续航空燃料（SAF，AtJ 工艺）延伸。但中试到万吨级工业化之间隔着这个行业最难的「死亡之谷」，所以逻辑成立而完全未兑现。PE-TTM 25.95、PB 1.55、总市值 123.8 亿。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>万吨级产业化立项；SAF AtJ 路线认证；省级非粮产品目录与集群名单</div>
+      <div class="kv"><span class="k">风险</span>仍处千吨级中试，离工业化有距离；主业甜味剂价格周期压制利润；SAF 政策与认证节奏不确定</div>
+      <div class="src">来源：中国银河证券公司点评（2025 年报 / 2026-07 中试）；工信部联规〔2026〕227号；政策雷达 2026-12-02；东方财富/新浪财经行情，时点 2026-12-04 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="removed">
+    <div class="cathead"><div><span class="badge c4">已调出</span> <b>调出提醒</b></div>
+    <span class="muted">本次移出推荐区</span></div>
+    <div class="item">
+      <h3>国电南瑞<span class="code">（600406）</span><span class="px up">24.62 元 / +0.61%</span></h3>
+      <div class="tag">错杀已修复 → 移出类型 1</div>
+      <div class="kv"><span class="k">调出原因</span>错杀已修复：12-04 大盘 -1.24%、超 5000 股下跌时逆势 +0.61%（收 24.62 元），较 12-02 的 24.26 元累计 +1.48%，资金已开始为虚拟电厂最短政策链买单，不再满足类型1「资金尚未买单」的左侧定义。</div>
+      <div class="src">调出于 2026-12-04 · 原类型 1 · 行情时点 2026-12-04 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="cat3">
+    <div class="cathead"><div><span class="badge c3">类型 3</span> <b>右侧趋势启动 / 放量启动</b></div>
+    <span class="muted">更新于 2026-12-04 · 周一~周四 + 周日 21:30 与政策舆情雷达同步（每次运行更新）</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：政策/舆情/资金/可炒作消息共振，右侧趋势即将出现或已放量启动、持续性大概率好；不要求上龙虎榜，能走中长期主升即可</div>
+    <div class="item">
+      <h3>贵州茅台<span class="code">（600519）</span><span class="px up">1513.00 元 / +1.89%</span></h3>
+      <div class="tag">白酒右侧突破近10个月新高，防御抱团的确定性锚</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收盘 1513.00 元（+1.89%），创近 10 个月新高（自 2026-02-09 以来首次站上 1500 元），盘中最高 1518.51 元，成交 86.58 亿、换手 0.46%，连续 4 日累涨 3.24%、年内 +12.14%。当日大盘深跌（沪指 -1.24%/深成指 -3.03%/创业板 -4.48%、全市场超 5000 股下跌），申万白酒指数逆势 +1.97% 居行业前列，金徽酒涨停、皇台酒业 +5.55%、迎驾贡酒/古井贡酒/今世缘/泸州老窖涨超 3%——白酒是当日仅有的三个上涨行业（家用电器/食品饮料/银行）之一。硬信息：四川省商务厅 2026-12-04 当日开启「2026 川酒消费券」发放平台公开遴选（省级专项促消费政策，瞄准年末白酒消费旺季、拉动终端动销/缓解渠道库存）；方正证券 2026-12-04 研报指白酒产量大幅出清、报表底部特征显现、2026Q3 报表降幅进一步收窄、恢复增长的公司数量变多；中国银河证券指 2027 食品饮料基本面有望出清筑底、筹码与估值相对友好。承接 12-04《收盘简报》「权重护盘、题材崩盘、资金避险涌入白酒/银行/家电」的结论，本日资金向防御确定性资产集中，茅台在 5000 股下跌时仍创新高，但量比仅 0.66（缩量上行）、涨幅落后泸州老窖/今世缘——右侧刚启动、尚未放量，是「β 之外独立的 α」。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>年末白酒消费旺季动销数据；川酒消费券落地后的渠道库存去化；2026Q4/2027Q1 白酒报表拐点确认；低配白酒的北上/被动资金回补</div>
+      <div class="kv"><span class="k">风险</span>18913 亿市值弹性有限、缩量上行量比 0.66；白酒中长期仍处去库周期、消费复苏持续性待验证；防御抱团一旦市场情绪修复，资金回流成长致补跌</div>
+      <div class="src">来源：新浪财经/东方财富 2026-12-04 收盘行情（1513.00 元，+1.89%）；四川省商务厅 2026-12-04 川酒消费券遴选公告；方正证券/中国银河证券 2026-12-04 研报；新华财经/21世纪经济报道 2026-12-04；上游语境《收盘简报-20261204》</div>
+    </div>
+    <div class="item">
+      <h3>建设银行<span class="code">（601939）</span><span class="px up">12.49 元 / +3.14%</span></h3>
+      <div class="tag">流动性宽松落地，大行放量右侧启动</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 12.49 元（+3.14%），换手 2.65%（大行罕见放量，正常约 0.15%）、成交 31.1 亿，主力净流入 1.71 亿居银行板块第二。申万银行当日 +0.86%（全市场涨幅第三），板块主力净流入 1.48 亿；中信银行 +3.68% 领涨、成都银行创历史新高、农业银行主力净流入 2.27 亿居全行业第一。硬信息与上游直接挂钩：政策雷达 2026-12-03 首屏 TOP1 判定「央行 12-04 开展 8000 亿元、3 个月（91 天）买断式逆回购，加量续作 3000 亿（11 月同品种缩量 2000 亿，方向反转）」——该操作于 12-04 当日落地，3 个月锁定期资金直接消除银行跨年备付不确定性，对应「银行负债成本改善、净息差压力缓释、估值修复」这条传导链（政策雷达原文列出的受益方向即含招商银行 600036、江苏银行 600919）。今日银行逆势放量上涨，是「政策已落地 + 资金已进场」的右侧启动，独立于指数 β。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>12 月中旬 MLF 续作量价（是否从净回笼转净投放）；同业存单发行利率回落；银行跨年备付压力下降后的净息差修复兑现</div>
+      <div class="kv"><span class="k">风险</span>银行板块近 5 日仍 -0.49%，短线放量上涨有反弹属性；净息差中长期承压、中收疲弱；大行弹性低，若成长股止跌回流则防御补跌</div>
+      <div class="src">来源：央行 2026-12-03 公告（12-04 落地）；政策雷达 2026-12-03 首屏 TOP1；证券时报·数据宝/东方财富 2026-12-04 资金流向（建设银行 +3.14%、换手 2.65%、主力净流入 1.71 亿）；新华财经 2026-12-04</div>
+    </div>
+    <div class="item">
+      <h3>美的集团<span class="code">（000333）</span><span class="px up">93.56 元 / +3.58%</span></h3>
+      <div class="tag">家电外销驱动，白色家电资金净流入居首的右侧龙头</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 93.56 元（+3.58%），成交 40.19 亿，主力净流入 1.23 亿居白色家电板块第一；申万家用电器当日 +1.36%（全市场涨幅第一），白色家电板块主力净流入 +2.88 亿。硬信息：第一创业证券 2026-12-04 研报指 2026 年 4 至 10 月中国家电出口金额连续 7 个月同比增长，外销成为支撑白电行业生产经营的重要力量，行业呈外销驱动的结构性景气修复。盘面看美的 +3.58% 领涨、格力电器 +1.60%、海尔智家 +2.52%，小熊电器/长虹美菱涨停，属「家电 + 防御 + 外销景气」三因素共振。承接 12-04《收盘简报》「权重护盘、题材崩盘、资金避险涌入白酒/银行/家电」的结论，本日家电是资金从成长切换出的主要承接方向之一（家用电器板块主力净流入居首），美的作为板块龙头距 52 周高点 95.49 元仅约 2%，右侧突破在即。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>12 月家电出口数据与「以旧换新」政策延续；海外关税/汇率落地后的出口订单验证；白色家电板块主力净流入延续</div>
+      <div class="kv"><span class="k">风险</span>股价逼近 52 周高点 95.49 元（仅约 2% 空间），短期追高回撤风险；内销仍承压、仅外销驱动；出口关税与汇率波动是外生变量</div>
+      <div class="src">来源：证券时报·数据宝/东方财富 2026-12-04（白色家电板块资金、美的 93.56 元 +3.58%、主力净流入 1.23 亿）；第一创业证券 2026-12-04 家电研报（出口 4-10 月连续 7 个月同比增长）；财联社 2026-12-04；上游语境《收盘简报-20261204》</div>
+    </div>
+  </div>
+  <div class="card" id="cat4">
+    <div class="cathead"><div><span class="badge c4">类型 4</span> <b>短线高胜率 / 盈亏比相对不错</b></div>
+    <span class="muted">更新于 2026-12-04 · 周一~周四 + 周日 21:30 与政策舆情雷达同步（每次运行更新）</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：需要更明确的确定性，判断依据为短期市场情绪 / 资金轮动 / 近几日政策导向 / 补涨或超跌反弹</div>
+    <div class="item">
+      <h3>农业银行<span class="code">（601288）</span><span class="px up">7.76 元 / +1.70%</span></h3>
+      <div class="tag">流动性宽松最直接受益，主力净流入居全行业第一的确定性</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 7.76 元（+1.70%），主力净流入 2.27 亿居银行板块第一（全行业前二），成交 37.6 亿、换手 0.15%。硬信息直接挂钩政策雷达 2026-12-03 首屏 TOP1：央行 12-04 落地 8000 亿、3 个月买断式逆回购加量 3000 亿，3 个月锁定期资金消除银行跨年备付不确定性、改善负债成本——农业银行作为负债端存款占比高、成本刚性的大行，是「流动性宽松 → 银行负债成本改善」这条链最直接的受益标的，且低估值、高股息（大行中 PE/PB 处低位），在当日超 5000 股下跌的冰点市场里属「政策已落地 + 资金已进场」双确定的防御标的。短线胜率来自：政策事件已落地（非预期）、主力资金当日真金白银净流入居首（非题材博弈）、防御属性对冲指数 β 下行。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>12 月中旬 MLF 续作量价验证流动性方向；同业存单发行利率回落；银行跨年备付压力下降后的负债成本兑现</div>
+      <div class="kv"><span class="k">风险</span>大行弹性低、上涨幅度有限；短线连续上涨后若成长股止跌回流，防御股有补跌/获利了结压力；净息差中长期仍承压</div>
+      <div class="src">来源：央行 2026-12-03 公告（12-04 落地）；政策雷达 2026-12-03 首屏 TOP1；证券时报·数据宝/东方财富 2026-12-04 资金流向（农业银行 +1.70%、主力净流入 2.27 亿居首）；新华财经 2026-12-04</div>
+    </div>
+    <div class="item">
+      <h3>格力电器<span class="code">（000651）</span><span class="px up">40.60 元 / +1.60%</span></h3>
+      <div class="tag">家电板块领涨下的确定性补涨，主力净流入 1.19 亿</div>
+      <div class="kv"><span class="k">推荐理由</span>12-04 收 40.60 元（+1.60%），主力净流入 1.19 亿居白色家电板块第二（仅次于美的集团 1.23 亿）。当日申万家用电器 +1.36%（全市场涨幅第一），美的集团 +3.58% 领涨、海尔智家 +2.52%，格力 +1.60% 明显落后于板块龙头——属「板块领涨、个股滞涨」的确定性补涨形态。硬信息：第一创业证券 2026-12-04 研报指 2026 年 4 至 10 月中国家电出口连续 7 个月同比增长、外销驱动结构性景气修复；同日小熊电器/长虹美菱涨停、美的/海尔/苏泊尔/海信视像涨幅靠前。承接 12-04《收盘简报》「权重护盘、题材崩盘、资金避险涌入白酒/银行/家电」结论，家电是资金从高位成长切换的承接方向（板块主力净流入居首），格力作为低估值白电龙头（PE 处家电板块低位），短线盈亏比来自「板块景气 + 自身滞涨补涨 + 主力净流入」三因素叠加。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>12 月家电出口数据延续；「以旧换新」政策与家电下乡预期；美的集团突破 52 周高点后的板块情绪带动</div>
+      <div class="kv"><span class="k">风险</span>涨幅落后龙头或反映自身弹性偏弱、非资金首选；若板块一日游，滞涨股补涨动能不足；内销与地产链关联度仍高</div>
+      <div class="src">来源：证券时报·数据宝/东方财富 2026-12-04（白色家电资金、格力 40.60 元 +1.60%、主力净流入 1.19 亿）；第一创业证券 2026-12-04 家电研报；财联社 2026-12-04；上游语境《收盘简报-20261204》</div>
+    </div>
+  </div>
+  <div class="card" id="rules">
+    <h2>更新规则与类型边界</h2>
+    <table>
+      <tr><th>类型</th><th>例行更新</th><th>判断重心</th></tr>
+      <tr><td>类型 1 错杀·左侧配置</td><td>仅每周日晚</td><td>不追求确定性，重点是资金尚未为「错杀 + 潜在预期」买单</td></tr>
+      <tr><td>类型 2 预期未充分兑现</td><td>仅每周日晚</td><td>重点是不确定性——预期未结束、逻辑未完全明牌</td></tr>
+      <tr><td>类型 3 右侧趋势启动</td><td>周一~周四 + 周日 21:30</td><td>政策/舆情/资金/消息共振，能走中长期主升即可，不要求上龙虎榜</td></tr>
+      <tr><td>类型 4 短线高胜率</td><td>周一~周四 + 周日 21:30</td><td>更明确的确定性：短期情绪 / 资金轮动 / 政策导向 / 补涨超跌反弹</td></tr>
+    </table>
+    <div class="note">定时任务与《政策与预期舆情雷达》同步：周一~周四 + 周日 21:30，周五/周六不运行，法定节假日跳过。本期为周五（2026-12-04）破例测试，仅类型 3 / 4 按当日数据更新。</div>
+  </div>
+  <div class="card">
+    <h2>风险与合规提示</h2>
+    <div class="warn">
+      <b>1. 推荐池不是买卖指令。</b>文中标的仅用于定位产业环节与逻辑传导方向，不代表评级或目标价；所有「催化 / 验证信号」都是条件，不是已发生的事实。<br>
+      <b>2. 当日是极端冰点日，防御主线不可外推。</b>12-04 沪指 -1.24%、创业板 -4.48%、超 5000 股下跌，银行/白酒/家电的「逆势上涨」是资金避险与流动性宽松（央行 8000 亿买断式逆回购落地）的共同结果，不等于这些板块进入趋势性主升；一旦成长股止跌回流，防御股有补跌与获利了结压力。<br>
+      <b>3. 本期右侧与确定性均集中在防御资产，属同源共振。</b>贵州茅台/建设银行/美的集团/农业银行/格力电器五只标的分布于银行、白酒、家电三个防御板块，若流动性宽松预期或避险情绪反转，存在同涨同跌的相关性风险，需整体控制仓位、不可当成分散配置。<br>
+      <b>4. 口径分歧。</b>「当日主力净流入」与「近 5/20 日趋势」方向可能相反（如银行板块近 5 日仍 -0.49%、当日才转正），本文分别标注时点，把「近 5 日仍净流出」作为「事件驱动而非中期趋势反转」的证据，未混用。<br>
+      <b>5. 前次推荐的风险已兑现。</b>12-03 推荐的电子特气（中船特气 688146、华特气体 688268）当日标注「短线严重超买（RSI6 80+）、10 日主力仍净流出」，12-04 分别 -15.59%、跌超 15%，恰验证「高位题材持续性弱、右侧标的须写进失效条件」的判断。<br>
+      <b>6. 传闻不作依据。</b>政策雷达中的传闻与机构预测均未纳入本推荐池判断链；全部标的依据来自已印发/已落地文件、已公告事项、券商研报或可核验行情数据。抗量子密码（格尔软件/三未信安/吉大正元）虽当日涨停潮，但政策雷达已判定「催化真、公司均公告无收入」，属事件驱动题材炒作，未纳入推荐。<br>
+      <b>7. 本报告仅覆盖经济政策与市场预期层面</b>，不涉及政治敏感内容。
+    </div>
+  </div>
+  <div class="card" id="sources">
+    <h2>来源清单</h2>
+    <ul style="padding-left:18px;font-size:13px;line-height:1.9"><li>《A股收盘报告·2026-12-04》收盘报告/收盘简报-20261204.html（当日收盘语境）</li><li>《政策与预期舆情雷达·2026-12-03》政策舆情报告/政策舆情雷达-20261203.html（最新；周五政策雷达按规范不运行）</li><li>央行 2026-12-03 公告《12-04 开展 8000 亿元买断式逆回购、加量续作 3000 亿》</li><li>四川省商务厅 2026-12-04《2026 川酒消费券发放平台公开遴选》</li><li>财联社 / 证券时报·数据宝 / 新华财经 / 东方财富Choice / 21世纪经济报道 2026-12-04 收盘数据与资金流向</li><li>第一创业证券 2026-12-04 家电出口研报（4-10 月出口连续 7 个月同比增长）</li><li>方正证券 / 中国银河证券 2026-12-04 白酒研报</li></ul>
+  </div>
+  <div class="card">
+    <h2>免责声明</h2>
+    <div class="disclaimer">免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</div>
+    <div class="foot">
+      个股推荐池 · 2026 年 12 月 4 日（周五）· 数据截至 2026-12-04 收盘 · 更新时点 2026-12-04 20:30（GMT+8）<br>
+      生成依据：《A股收盘报告·2026-12-04》《政策与预期舆情雷达·2026-12-03》+ 12-04 当日多源行情检索（央行公告 / 省商务厅公告 / 券商研报 / 东财资金流）。<br>
+      配套程序：个股推荐诊断/（推荐系统 + 诊断系统双模式本地网页版）。
+    </div>
+  </div>
+</div>
+
+<script>
+// 可折叠股票条目：点击股票名折叠/展开
+Array.prototype.forEach.call(document.querySelectorAll('.item h3'), function (el) {
+  el.addEventListener('click', function () { this.closest('.item').classList.toggle('closed'); });
+});
+// 所有股票条目默认收起，只留标题
+Array.prototype.forEach.call(document.querySelectorAll('.item'), function (el) {
+  el.classList.add('closed');
+});
+// 顶部标题折叠
+var _tb = document.querySelector('.topbar');
+var _tbBtn = document.getElementById('hdrBtn');
+if (_tb && _tbBtn) {
+  _tbBtn.addEventListener('click', function () {
+    var c = _tb.classList.toggle('hdr-closed');
+    _tbBtn.textContent = c ? '展开标题 ▼' : '收起标题 ▲';
+  });
+}
+// 顶部目录折叠
+document.querySelectorAll('.mini-toc').forEach(function (bar) {
+  var btn = bar.querySelector('.toc-btn');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var c = bar.classList.toggle('toc-closed');
+    btn.textContent = c ? '目录 ▸' : '目录 ▾';
+  });
+});
+</script>
+
+</body>
+</html>
