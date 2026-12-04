@@ -18,7 +18,6 @@ export async function rankSectors(eastmoney: Eastmoney, sina: Sina, sleep: (ms: 
       const cold = (await eastmoney.sectorPage(0)).slice(0, 5)
       if (hot.length) return { hot, cold, sector_src: '东方财富行业板块' }
     } catch {
-      // Retry both pages together before falling back to Sina.
     }
     if (i === 0) await sleep(300)
   }

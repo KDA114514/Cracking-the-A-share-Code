@@ -43,7 +43,6 @@ function fallbackKnowledge(code: string, name: string, industry: string): StockK
 }
 
 function quoteAmount(q: Quote): number | null {
-  // Eastmoney's raw scalar is preserved in the response; only numeric values enter calculations.
   return typeof q.amount === 'number' || typeof q.amount === 'boolean' ? Number(q.amount) : null
 }
 

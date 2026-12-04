@@ -8,7 +8,6 @@ interface PartBlockProps {
   onToggle: () => void;
 }
 
-// 可折叠分区：初始只显示标题；点标题展开/收起
 export default function PartBlock({ id, title, lines, open, onToggle }: PartBlockProps) {
   const paragraphs = Array.isArray(lines) ? lines : [];
 

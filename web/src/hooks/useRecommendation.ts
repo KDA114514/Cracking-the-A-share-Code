@@ -33,7 +33,6 @@ export interface RecommendationView {
   body: RecommendationBody | null;
 }
 
-// null 表示旧实现不改动该区域：顶部时间只在有分类数据时替换，依据区只在有 basis 时写入。
 interface RecommendationPatch {
   updatedText: string | null;
   basis: RecommendationBasis | null;

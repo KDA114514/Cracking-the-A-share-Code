@@ -98,20 +98,12 @@ export function trim(value: string): string {
   return value.replace(/^[\p{White_Space}\u001c-\u001f]+|[\p{White_Space}\u001c-\u001f]+$/gu, '')
 }
 
-/** Python urllib's quote defaults to keeping slash and escapes !'()*. */
 export function quoteParam(value: string): string {
   return encodeURIComponent(value)
     .replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase())
     .replace(/%2F/g, '/')
 }
 
-/**
- * Python's float() is what every upstream parser in app.py ultimately calls, so the accepted
- * grammar has to match it, not `Number()`: fullwidth digits and underscores-with-digits are
- * accepted there, while any comma ("1,234.5") raises ValueError. Decimal(), not Number(),
- * keeps the conversion exact.
- */
-/** `.5` / `5.` / `1_0.2_5` / `5` / `1_000`, with an optional exponent. A lone `.` does not count. */
 const PY_FLOAT_RE = new RegExp(
   '^[+-]?(?:'
   + '(?=[\\p{Nd}.]*\\p{Nd})(?:\\p{Nd}(?:\\p{Nd}|_)*)?\\.(?:\\p{Nd}(?:\\p{Nd}|_)*)?'
@@ -119,19 +111,12 @@ const PY_FLOAT_RE = new RegExp(
   + ')(?:[eE][+-]?(?:\\p{Nd}|_)+)?$',
   'u',
 )
-/** float('inf') / float('nan') are real Python results and reach the response as Infinity / NaN. */
 const PY_SPECIAL_RE = /^[+-]?(?:inf|infinity|nan)$/iu
 
-/** Underscores are only legal between digits in Python: 1_000 yes, _1 / 1_ / 1__0 no. */
 const underscoreBad = (text: string): boolean =>
   Array.from(text).some((ch, i) => ch === '_'
     && !(/^[0-9]$/.test(text[i - 1] ?? '') && /^[0-9]$/.test(text[i + 1] ?? '')))
 
-/**
- * Unicode decimal digits (`\p{Nd}`) are what `\d` and float() accept in Python. Map each to its
- * ASCII counterpart via the digit-value table instead of Number(), which is NaN for "１".
- * @see https://www.unicode.org/Public/UCD/latest/ucd/extracted/DerivedNumericType.txt
- */
 const DIGIT_ZEROS = [
   0x30, 0x660, 0x6f0, 0x7c0, 0x966, 0x9e6, 0xa66, 0xae6, 0xb66, 0xbe6, 0xc66, 0xce6, 0xd66,
   0xe50, 0xed0, 0xf20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80, 0x1a90, 0x1b50,
@@ -171,7 +156,6 @@ export function floatOrNull(value: unknown): number | null {
   return Number.isFinite(number) ? number : null
 }
 
-/** Python raises out of the parser when float() fails, so callers that must not tolerate gaps use this. */
 export function requireFloat(value: unknown): number {
   const number = floatOrNull(value)
   if (number === null) throw new Error('Invalid numeric field')

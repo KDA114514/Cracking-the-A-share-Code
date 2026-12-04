@@ -33,7 +33,6 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         raw = r.read()
-    # 东财 emweb 等接口无视 Accept-Encoding: identity，强制 gzip，需手动解压
     if raw[:2] == b'\x1f\x8b':
         raw = gzip.decompress(raw)
     return raw.decode(decode, 'ignore')
@@ -607,7 +606,7 @@ def tencent_stock(code):
 
 def f10_industry(code):
     try:
-        pref = 'SH' if code[0] == '6' else 'SZ'
+        pref = 'BJ' if code[0] in '489' else ('SH' if code[0] == '6' else 'SZ')
         d = json.loads(http_get(
             f"https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code={pref}{code}",
             {'Referer': 'https://emweb.securities.eastmoney.com/'}))

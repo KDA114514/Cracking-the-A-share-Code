@@ -55,7 +55,6 @@ export class Sina {
       }
       if (out.size) return Object.fromEntries(out)
     } catch {
-      // A malformed full-format response is discarded as a whole before the compact fallback.
     }
     return this.simpleIndices(symbols)
   }

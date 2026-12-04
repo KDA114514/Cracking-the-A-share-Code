@@ -19,7 +19,6 @@ function changeClass(value: unknown): 'up' | 'down' {
   return text.trim().indexOf('-') === 0 ? 'down' : 'up';
 }
 
-// 旧实现按下标遍历，非数组真值（字符串等）也能渲染；保持同一行为而不抛错。
 function toItems<T>(items: T[]): T[] {
   const list: T[] = [];
   for (let i = 0; i < items.length; i += 1) {

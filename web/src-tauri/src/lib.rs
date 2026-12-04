@@ -9,9 +9,6 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .manage(backend::BackendState::default());
 
-    // 生产环境由壳自己接管 tauri:// 协议：静态资源走 Tauri asset resolver，
-    // /api 与 /report 同源转发到固定的 127.0.0.1:8765。
-    // 开发环境仍使用 Vite dev server 和它现有的 proxy 配置。
     if !tauri::is_dev() {
         builder = builder.register_asynchronous_uri_scheme_protocol("tauri", proxy::handle);
     }
@@ -37,7 +34,6 @@ fn show_main_window<R: tauri::Runtime>(app: &tauri::AppHandle<R>) {
         return;
     };
 
-    // 验收辅助：显式传入 --secondary-monitor 时，在非主显示器上最大化显示。
     if std::env::args().any(|arg| arg == "--secondary-monitor") {
         match window.primary_monitor() {
             Ok(Some(primary)) => {

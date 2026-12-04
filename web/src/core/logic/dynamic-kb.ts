@@ -86,7 +86,6 @@ export class DynamicKnowledge {
       await this.files.makeDirectory?.(CACHE_DIR)
       await this.files.writeBytes(CACHE_DIR + '/' + code + '.json', utf8Bytes(JSON.stringify({ date: this.today, kb })))
     } catch {
-      // Cache storage failure does not affect a live diagnosis.
     }
   }
 
@@ -107,7 +106,6 @@ export class DynamicKnowledge {
     const revYoy = pct(f?.rev_yoy), npYoy = pct(f?.np_yoy), roe = pct(f?.roe)
     const report = f?.report_date || '最新报告期'
     const items = b.items, top = items.slice(0, 3)
-    // app.py joins `items[:3]` but skips entries without a name at join time, not at slice time.
     const itemText = top.filter(it => it.name).map(it => it.name + '（占比' + ratio(it.ratio) + '）').join('、')
       || '未获取主营构成'
     const intro = compact(s.profile).split(/[。；]/).filter(Boolean).slice(0, 2).join('。')

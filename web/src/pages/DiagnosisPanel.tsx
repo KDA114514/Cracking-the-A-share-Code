@@ -125,7 +125,6 @@ export default function DiagnosisPanel() {
   const diag = useDiagnosis();
   const [openParts, setOpenParts] = useState<Record<string, boolean>>({});
 
-  // 原页面：点目录先展开目标分区再跳转
   const jumpTo = useCallback((id: string) => {
     setOpenParts((prev) => ({ ...prev, [id]: true }));
     requestAnimationFrame(() => {

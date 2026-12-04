@@ -62,7 +62,6 @@ export interface RecommendationPool extends JsonObject {
   disclaimer?: string;
 }
 
-// The server forwards the parsed file value even if it is not a recommendation pool.
 export type RecommendResponse = { ok: true; pool: JsonValue; msg?: string } | ApiFailure;
 
 export interface Candidate {

@@ -6,7 +6,6 @@ import { hkCode, validCode } from '../datasource/security-id'
 import { HK_INDUSTRIES, HK_NAME_MAP, NAME_MAP } from '../knowledge/name-map'
 
 const cnOnly = (input: string) => input.replace(/[^\u4e00-\u9fff]/g, '')
-/** Mirrors `re.sub(r'[\s\*（(].*$', '', text).strip()` from app.py. */
 const fuzzyKey = (input: string) => cnOnly(input.replace(/[\p{White_Space}\u001c-\u001f*（(].*$/su, ''))
 
 export function hkIndustryOf(name: string): string {
@@ -93,7 +92,6 @@ export class Resolver {
     if (hkFuzzy) return { code: hkFuzzy[1], matched: hkFuzzy[0], source: '港股名称库（汉字模糊）', market: 'hk' }
 
     const { candidates, provider } = await this.online(text)
-    // app.py walks the upstream list three times: exact name first, then any A share, then any HK.
     const tCn = cnOnly(text)
     const hit = candidates.find(item => item.name && cnOnly(item.name) === tCn)
       ?? candidates.find(item => item.market === 'a')

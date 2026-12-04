@@ -18,12 +18,6 @@ const BACKEND_PORT: u16 = 8765;
 const CONFIG_FILE_NAME: &str = "config.json";
 const SERVICE_CHECK_TIMEOUT: Duration = Duration::from_millis(300);
 
-// TODO(core/ 方案 B)：将来后端迁到 core/ 后，这里应改为管理 core 进程和数据目录，
-// 不再从 config.json 解析 Python 脚本路径。迁移时同时处理：
-// 1) CORS：如果前端改为直连 127.0.0.1:8765，而不是继续走壳内同源转发，core 必须允许
-//    tauri://localhost 和 http://tauri.localhost 这两个 WebView2 Origin；
-// 2) GBK：Windows 管道下 Python 输出可能是 GBK，日志需要按实际编码解码，
-//    或在启动时统一设置 UTF-8 输出。
 #[derive(Default)]
 pub struct BackendState {
     child: Mutex<Option<CommandChild>>,

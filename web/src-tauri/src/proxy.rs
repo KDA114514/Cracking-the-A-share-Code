@@ -41,8 +41,6 @@ pub fn handle<R: Runtime>(
             let mime = HeaderValue::from_str(&asset.mime_type)
                 .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream"));
             response.headers_mut().insert(CONTENT_TYPE, mime);
-            // Vite 产物的 module script/link 带 crossorigin；WebView2 上文档 origin
-            // 可能是 tauri://localhost，而资源请求落在 http://tauri.localhost。
             response
                 .headers_mut()
                 .insert(ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));

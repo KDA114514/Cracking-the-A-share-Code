@@ -40,7 +40,6 @@ export function useDiagnosis(): UseDiagnosis {
     setCandidates([]);
   }, []);
 
-  // 输入即联想：清掉上一个定时器，空输入直接收起候选，其余延迟 250ms 拉取。
   const changeQuery = useCallback((value: string) => {
     setQuery(value);
     if (suggestTimer.current !== null) {
@@ -62,7 +61,6 @@ export function useDiagnosis(): UseDiagnosis {
     }, SUGGEST_DELAY_MS);
   }, []);
 
-  // 只改输入框文字，不触发联想（快捷标的与候选点击都走这里）。
   const fill = useCallback((value: string) => {
     setQuery(value);
   }, []);

@@ -131,11 +131,6 @@ export class Eastmoney {
   }
 }
 
-/**
- * `em_stock` keeps f116/f117 raw (no /100, no type check) and Python's json turns both
- * ints and numeric strings into a number. Restricting this to `typeof === 'number'` would
- * silently drop a string-valued field that the Python side keeps.
- */
 function asMarketCap(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null
   if (typeof value === 'boolean') return Number(value)

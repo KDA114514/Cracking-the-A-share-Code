@@ -28,7 +28,6 @@ export async function readPool(files?: CoreFiles): Promise<FileResult> {
     : { ok: false, status: 404, msg: 'not found' }
 }
 
-// V8, SpiderMonkey and WebKit report different offsets and messages for bad JSON.
 function poolSyntaxError(input: string): string | null {
   let pos = 0
   const fail = (message: string, at = pos): never => {
@@ -118,13 +117,10 @@ export async function readRecommendation(decode: ByteDecoder, files?: CoreFiles)
   try {
     const bytes = await files?.readBytes(POOL_PATH)
     if (!bytes) return { ok: true, pool: null, msg: '推荐池尚未生成' }
-    // Python's json.load rejects a UTF-8 BOM, but TextDecoder strips it by default, so the
-    // BOM has to be seen in the raw bytes or the divergence disappears silently.
     const hasBom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf
     const text = decode(bytes, 'utf-8', 'strict').replace(/\r\n?/g, '\n')
     try {
       if (hasBom) throw new Error('Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)')
-      // JSON.parse admits every JSON type; the envelope must not project the file structure.
       return { ok: true, pool: parseJson(text) as JsonValue }
     } catch (error) {
       return { ok: false, msg: '推荐池读取失败：' + (poolSyntaxError(text) ?? errorMessage(error)) }

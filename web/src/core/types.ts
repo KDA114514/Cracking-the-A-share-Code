@@ -208,7 +208,6 @@ export interface ReportSyncResult {
   status: 'ALL_OK' | 'SOME_FAILED'
 }
 
-/** Paths use forward slashes and are relative to the repository root selected by the host. */
 export interface CoreFiles {
   readBytes(path: string): Promise<Uint8Array | null>
   listDirectory(path: string): Promise<readonly string[] | null>

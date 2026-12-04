@@ -28,7 +28,6 @@ export interface CoreOptions {
   gunzip?: Gunzip
   files?: CoreFiles
   eastmoneySuggestToken?: string
-  /** Opt in to the additional Sina name lookup only if Eastmoney has no candidates. */
   sinaSuggestFallback?: boolean
 }
 

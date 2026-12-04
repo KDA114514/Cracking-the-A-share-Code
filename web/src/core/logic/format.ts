@@ -3,7 +3,6 @@ import type { MarketCapClass, PeLevel } from '../types'
 export function fixed(value: number, digits: number, signed = false): string {
   const magnitude = Math.abs(value)
   let text = magnitude.toFixed(digits)
-  // Exactly halfway cases are binary multiples of 1/2^(digits+1); Python rounds to even.
   const halfGrid = magnitude * 2 ** (digits + 1)
   if (Number.isSafeInteger(halfGrid) && halfGrid % 2 === 1 && Number(text.at(-1)) % 2 === 1) {
     text = text.slice(0, -1) + (Number(text.at(-1)) - 1)
