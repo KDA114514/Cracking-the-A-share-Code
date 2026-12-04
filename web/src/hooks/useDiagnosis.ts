@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getDiagnosis, getSuggestions } from '../api/client';
 import type { Candidate, DiagnosisSuccess } from '../api/types';
 import { htmlText } from '../components/legacyText';
+import { fetchSuggest, fetchDiagnose } from '../runtime/data-source';
 
 export type DiagnosisPhase = 'idle' | 'loading' | 'failed' | 'ready';
 
@@ -53,10 +53,8 @@ export function useDiagnosis(): UseDiagnosis {
     }
     suggestTimer.current = setTimeout(() => {
       suggestTimer.current = null;
-      getSuggestions(q)
-        .then((data) => {
-          setCandidates(Array.isArray(data.candidates) ? data.candidates : []);
-        })
+      fetchSuggest(q)
+        .then((cands) => setCandidates(cands))
         .catch(() => {});
     }, SUGGEST_DELAY_MS);
   }, []);
@@ -69,13 +67,8 @@ export function useDiagnosis(): UseDiagnosis {
     setPhase('loading');
     setResult(null);
     setFailure('');
-    getDiagnosis({ q })
+    fetchDiagnose(q)
       .then((data) => {
-        if (!data.ok) {
-          setPhase('failed');
-          setFailure(htmlText(data.msg));
-          return;
-        }
         setResult(data);
         setPhase('ready');
       })

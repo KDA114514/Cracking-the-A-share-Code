@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { getRecommendation } from '../api/client';
+import { fetchRecommend } from '../runtime/data-source';
+
 import type {
   RecommendResponse,
   RecommendationBasis,
@@ -85,8 +86,8 @@ export function useRecommendation(loadToken: number): RecommendationView {
       return;
     }
     let ignore = false;
-    getRecommendation()
-      .then((data) => {
+    fetchRecommend()
+      .then((data: RecommendResponse) => {
         loadedRef.current = true;
         if (ignore) {
           return;

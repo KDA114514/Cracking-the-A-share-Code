@@ -1,4 +1,5 @@
 mod backend;
+mod http_command;
 mod proxy;
 
 use tauri::{Manager, PhysicalPosition, RunEvent};
@@ -7,7 +8,8 @@ use tauri::{Manager, PhysicalPosition, RunEvent};
 pub fn run() {
     let mut builder = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
-        .manage(backend::BackendState::default());
+        .manage(backend::BackendState::default())
+        .invoke_handler(tauri::generate_handler![http_command::http_request]);
 
     if !tauri::is_dev() {
         builder = builder.register_asynchronous_uri_scheme_protocol("tauri", proxy::handle);
