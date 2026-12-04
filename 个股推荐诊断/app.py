@@ -8,7 +8,7 @@
 
 双击「启动.bat」即可打开。
 """
-import json, os, re, time, datetime, urllib.request, urllib.parse
+import json, os, re, gzip, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP)
@@ -32,7 +32,11 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode(decode, 'ignore')
+        raw = r.read()
+    # 东财 emweb 等接口无视 Accept-Encoding: identity，强制 gzip，需手动解压
+    if raw[:2] == b'\x1f\x8b':
+        raw = gzip.decompress(raw)
+    return raw.decode(decode, 'ignore')
 
 
 # ---------------- 名称 / 代码解析 ----------------
