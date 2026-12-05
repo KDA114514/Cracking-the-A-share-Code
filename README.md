@@ -1,6 +1,6 @@
 # Cracking the A-share Code
 
-An open-source research assistant for the A-share (China stock) market: daily closing reports, pre-market outlook, policy and sentiment radar, stock picks and single-stock diagnostics. The desktop edition runs as a small local web app; an Android app shares the same reports.
+An open-source research assistant for the A-share (China stock) market: daily closing reports, policy and sentiment radar, stock picks and single-stock diagnostics. On Windows, a local Python service serves a browser interface; the Android report viewer uses the same reports.
 
 [中文说明](README.zh-CN.md)
 
@@ -9,16 +9,16 @@ An open-source research assistant for the A-share (China stock) market: daily cl
 - **Closing report** — what moved the market today, with sources for every data point.
 - **Policy & sentiment radar** — regulatory and news-driven themes.
 - **Stock picks** — four buckets (oversold, expectation-driven, right-side momentum, short-term), each with rationale, catalysts, risks and source.
-- **Stock diagnostics** — enter a name or 6-digit code (all A-share: SSE/SZSE main boards, STAR Market, ChiNext, BSE) and get live quotes plus a three-part diagnosis.
+- **Stock diagnostics** — enter a name, a 6-digit A-share code (including STAR Market, ChiNext and BSE), or a 5-digit Hong Kong stock code. The app shows live quotes and a three-part diagnosis. A-share quotes prefer the local TDX (TongDaXin) service when available and fall back to public data sources.
 
 ## Quick start
 
-Requirements: Windows, Python 3.8+ (check *Add Python to PATH* during install). No third-party packages.
+For the local browser app: Windows and Python 3.8+ (check *Add Python to PATH* during install). No third-party Python packages are required.
 
 1. Open `个股推荐诊断/` and double-click `启动.bat`.
 2. Your browser opens <http://127.0.0.1:8765>.
 
-Reports included in the repository are a snapshot taken when the program was packaged. To pull the latest ones, double-click `更新报告.bat` in the repository root, then refresh the page.
+The bundled reports are snapshots. Double-click `更新报告.bat` in the repository root to run `sync_reports.py`, which downloads the latest three reports and stock-pick data from Tencent Cloud COS. Refresh the page after syncing.
 
 Report pages:
 
@@ -28,14 +28,18 @@ Report pages:
 | <http://127.0.0.1:8765/report/policy> | Policy & sentiment radar |
 | <http://127.0.0.1:8765/report/recommend> | Stock picks |
 
+The Android report viewer uses these same report pages via the local network or Tencent Cloud COS. [GitHub Releases](../../releases) also offers Windows and Android packages for the React/Tauri stock picks and diagnostics interface.
+
 ## Repository layout
 
 ```
-├── 个股推荐诊断/        local web app (server, diagnostics, static UI)
+├── 个股推荐诊断/        Python service, browser UI, TDX client and stock-pick data
+├── tdxserver/           optional Go service for TongDaXin market data
+├── web/                 React/Vite frontend and Tauri app shell
 ├── 收盘报告/            closing report snapshots
 ├── 政策舆情报告/        policy & sentiment radar snapshots
 ├── 个股推荐/            stock picks snapshots
-├── sync_reports.py      sync script used by 更新报告.bat
+├── sync_reports.py      downloads reports and stock-pick data from Tencent Cloud COS
 ├── 更新报告.bat         pull the latest reports
 └── docs/                prompts, project notes and handoff docs
 ```
