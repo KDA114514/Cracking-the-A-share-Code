@@ -4,6 +4,7 @@ import { HttpClient, object, parseJson, quoteParam, quotedFields, requireFloat, 
 import { hkCode, marketOf, validCode } from './security-id'
 
 const HQ = 'http://hq.sinajs.cn/list='
+const TDX_BASE = 'http://127.0.0.1:9010'
 const READ_GBK = { referer: 'https://finance.sina.com.cn', encoding: 'gbk' } as const
 
 export class Sina {
@@ -11,7 +12,11 @@ export class Sina {
 
   async stock(code: string): Promise<SinaQuote | null> {
     try {
-      const tdx = await this.tdxQuote(code)
+      const tdx = await this.tdxStock(code)
+      if (tdx) return tdx
+    } catch {}
+    try {
+      const tdx = await this.tdxStock(code)
       if (tdx) return tdx
     } catch {}
     try {
@@ -32,59 +37,39 @@ export class Sina {
     }
   }
 
-  private async tdxQuote(code: string): Promise<SinaQuote | null> {
-    const base = 'http://127.0.0.1:8770'
-    const d = await this.http.json(base + '/quote?codes=' + code) as { ok?: boolean; data?: Record<string, unknown>[] }
-    const q = d?.ok ? d.data?.[0] : undefined
-    if (!q) return null
-    const price = Number(q.close ?? 0)
-    const prev_close = Number(q.last_close ?? 0)
-    if (!(price > 0) || !(prev_close > 0)) return null
-    const name = await this.tdxName(code)
-    const chg = price - prev_close
-    return {
-      name, price, prev_close, open: Number(q.open ?? price),
-      high: Number(q.high ?? price), low: Number(q.low ?? price),
-      volume: Number(q.volume ?? 0), amount: Number(q.amount ?? 0), chg,
-      chg_pct: chg / prev_close * 100,
-      date: '', time: '',
-    }
-  }
 
-  private async tdxName(code: string): Promise<string> {
-    try {
-      const base = 'http://127.0.0.1:8770'
-      const d = await this.http.json(base + '/suggest?q=' + code) as { ok?: boolean; candidates?: { code?: string; name?: string }[] }
-      for (const it of d?.candidates ?? []) {
-        if (it.code === code) return it.name ?? ''
-      }
-    } catch {}
-    return ''
+
+
+  private async tdxStock(code: string): Promise<SinaQuote | null> {
+    const d = await this.http.json(TDX_BASE + '/stock?code=' + code) as { ok?: boolean; data?: Record<string, unknown> }
+    const q = d?.ok ? d.data : undefined
+    if (!q) return null
+    const price = Number(q.price ?? 0)
+    const prev_close = Number(q.prev_close ?? 0)
+    if (!(price > 0) || !(prev_close > 0)) return null
+    return {
+      name: String(q.name ?? ''), price, prev_close,
+      open: Number(q.open ?? price), high: Number(q.high ?? price), low: Number(q.low ?? price),
+      volume: Number(q.volume ?? 0), amount: Number(q.amount ?? 0),
+      chg: Number(q.chg ?? 0), chg_pct: Number(q.chg_pct ?? 0),
+      date: String(q.date ?? ''), time: String(q.time ?? ''),
+    }
   }
 
   private async tdxIndices(symbols: readonly string[]): Promise<DiagnosisIndices> {
-    const base = 'http://127.0.0.1:8770'
     const codes = symbols.map(s => s.slice(2)).join(',')
-    const d = await this.http.json(base + '/index?codes=' + codes) as { ok?: boolean; data?: Record<string, unknown>[] }
+    const d = await this.http.json(TDX_BASE + '/index/quote?codes=' + codes) as { ok?: boolean; data?: Record<string, unknown>[] }
     if (!d?.ok || !d.data) return {}
-    const all = await this.http.json(base + '/codes') as { ok?: boolean; data?: { code?: string; name?: string }[] }
-    const names = new Map<string, string>()
-    for (const it of all?.data ?? []) {
-      if (it.code) names.set(it.code, it.name ?? '')
-    }
     const out: DiagnosisIndices = {}
     for (const q of d.data) {
-      const code = String(q.code ?? '')
-      const price = Number(q.close ?? 0)
-      const prev = Number(q.last_close ?? 0)
-      if (!code || !(price > 0)) continue
-      const chg = prev ? price - prev : 0
-      const name = names.get(code) || code
+      const price = Number(q.price ?? 0)
+      const prev = Number(q.prev_close ?? 0)
+      const name = String(q.name ?? q.code ?? '')
+      if (!name || !(price > 0)) continue
+      const chg = Number(q.chg ?? 0)
       out[name] = {
-        name, price, chg,
-        chg_pct: prev ? chg / prev * 100 : 0,
-        amount: Number(q.amount ?? 0),
-        date: '', time: '',
+        name, price, chg, chg_pct: Number(q.chg_pct ?? 0),
+        amount: Number(q.amount ?? 0), date: String(q.date ?? ''), time: '',
       }
     }
     return out
@@ -101,6 +86,10 @@ export class Sina {
   }
 
   async indices(symbols: readonly string[]): Promise<DiagnosisIndices> {
+    try {
+      const tdx = await this.tdxIndices(symbols)
+      if (Object.keys(tdx).length > 0) return tdx
+    } catch {}
     try {
       const tdx = await this.tdxIndices(symbols)
       if (Object.keys(tdx).length > 0) return tdx

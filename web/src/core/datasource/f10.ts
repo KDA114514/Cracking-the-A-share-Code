@@ -2,6 +2,7 @@ import { F10_REFERER, HttpClient, floatOrNull, object, quoteParam, rows, str, tr
 import { secucodeOf } from './security-id'
 
 const BASE = F10_REFERER + 'PC_HSF10/'
+const TDX_BASE = 'http://127.0.0.1:9010'
 const F10_OPTS = { referer: F10_REFERER, timeoutMs: 8000 } as const
 
 export interface IndustryData {
@@ -61,6 +62,10 @@ export class F10 {
   }
 
   async industry(code: string): Promise<IndustryData> {
+    try {
+      const d = await this.http.json(TDX_BASE + '/industry?code=' + code) as { ok?: boolean; data?: IndustryData }
+      if (d?.ok && d.data?.industry_short) return d.data
+    } catch {}
     try {
       const tdx = await this.tdxIndustry(code)
       if (tdx.industry_short) return tdx
