@@ -5,7 +5,6 @@ import (
 	"time"
 )
 
-// MustWriter chan []byte 实现 io.Writer,必须等到写入成功为止
 type MustWriter chan []byte
 
 func (this MustWriter) Write(p []byte) (int, error) {
@@ -22,7 +21,6 @@ func (this MustWriter) WriteTimeout(p []byte, timeout time.Duration) (int, error
 	}
 }
 
-// TryWriter chan []byte 实现 io.Writer,尝试写入,不管是否成功
 type TryWriter chan []byte
 
 func (this TryWriter) Write(p []byte) (int, error) {

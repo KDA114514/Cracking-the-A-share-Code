@@ -10,7 +10,6 @@ type WaitLimit interface {
 	Wait()
 }
 
-// NewWaitLimit sync.WaitGroup基础上加了同时释放的数量
 func NewWaitLimit(limit int) WaitLimit {
 	return &waitLimit{c: make(chan struct{}, limit)}
 }

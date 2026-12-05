@@ -1,5 +1,3 @@
-// 通达信协议编解码工具 — 字节序转换（String/Bytes/Reverse 小端）、
-// 字节转数值（Uint16/Uint32/Float32）、GBK↔UTF8 转码（GBKToUTF8）等基础函数。
 package protocol
 
 import (
@@ -16,17 +14,14 @@ import (
 	"golang.org/x/text/transform"
 )
 
-// String 字节先转小端,再转字符
 func String(bs []byte) string {
 	return string(Reverse(bs))
 }
 
-// Bytes 任意类型转小端字节
 func Bytes(n any) []byte {
 	return Reverse(conv.Bytes(n))
 }
 
-// Reverse 字节倒序
 func Reverse(bs []byte) []byte {
 	x := make([]byte, len(bs))
 	for i, v := range bs {
@@ -35,32 +30,23 @@ func Reverse(bs []byte) []byte {
 	return x
 }
 
-// Uint32 字节通过小端方式转为uint32
 func Uint32(bs []byte) uint32 {
 	return conv.Uint32(Reverse(bs))
 }
 
-// Float32 字节通过小端方式转为float32
 func Float32(bs []byte) float32 {
 	var f float32
 	binary.Read(bytes.NewBuffer(bs), binary.LittleEndian, &f)
 	return f
 }
 
-// Uint16 字节通过小端方式转为uint16
 func Uint16(bs []byte) uint16 {
 	return conv.Uint16(Reverse(bs))
 }
 
-// GBKToUTF8 把 GBK 字节解码成 UTF-8。
-//
-// 【2026-11-23 更名】原名 UTF8ToGBK 与实现方向相反（函数体用的是 GBK.NewDecoder()），
-// 13 处调用都是「从服务器收 GBK → 转 UTF-8」所以用法本来是对的，但名字即契约：
-// 谁按旧名字反向调用（把中文发给服务器）会静默发出乱码。
-// 注意：下方 io.ReadAll 的错误仍被忽略，非法 GBK 字节会被替换/截断（历史行为，本次未改）。
 func GBKToUTF8(text []byte) []byte {
 	r := bytes.NewReader(text)
-	decoder := transform.NewReader(r, simplifiedchinese.GBK.NewDecoder()) //GB18030
+	decoder := transform.NewReader(r, simplifiedchinese.GBK.NewDecoder())
 	content, _ := io.ReadAll(decoder)
 	return bytes.ReplaceAll(content, []byte{0x00}, []byte{})
 }
@@ -143,21 +129,6 @@ func GetTime(bs [4]byte, Type uint8) time.Time {
 	}
 }
 
-//func basePrice(code string) Price {
-//	if len(code) < 2 {
-//		return 1
-//	}
-//	switch code[:1] {
-//	case "8":
-//		return 1
-//	}
-//	switch code[:2] {
-//	case "60", "30", "68", "00", "92", "43", "39":
-//		return 1
-//	default:
-//		return 1
-//	}
-//}
 
 func basePrice(code string) Price {
 	switch {
@@ -175,14 +146,10 @@ func basePrice(code string) Price {
 func getVolume(val uint32) (volume float64) {
 	ivol := int32(val)
 	logpoint := ivol >> (8 * 3)
-	//hheax := ivol >> (8 * 3)          // [3]
-	hleax := (ivol >> (8 * 2)) & 0xff // [2]
-	lheax := (ivol >> 8) & 0xff       //[1]
-	lleax := ivol & 0xff              //[0]
+	hleax := (ivol >> (8 * 2)) & 0xff
+	lheax := (ivol >> 8) & 0xff
+	lleax := ivol & 0xff
 
-	//dbl_1 := 1.0
-	//dbl_2 := 2.0
-	//dbl_128 := 128.0
 
 	dwEcx := logpoint*2 - 0x7f
 	dwEdx := logpoint*2 - 0x86
@@ -206,7 +173,6 @@ func getVolume(val uint32) (volume float64) {
 
 	if hleax > 0x80 {
 		tmpdbl_xmm3 := 0.0
-		//tmpdbl_xmm1 := 0.0
 		dwtmpeax := dwEdx + 1
 		tmpdbl_xmm3 = math.Pow(2.0, float64(dwtmpeax))
 		dbl_xmm0 = math.Pow(2.0, float64(dwEdx)) * 128.0
@@ -233,45 +199,37 @@ func getVolume(val uint32) (volume float64) {
 
 func getVolume2(val uint32) float64 {
 	ivol := int32(val)
-	logpoint := ivol >> 24       // 提取最高字节（原8*3移位）
-	hleax := (ivol >> 16) & 0xff // 提取次高字节
-	lheax := (ivol >> 8) & 0xff  // 提取第三字节
-	lleax := ivol & 0xff         // 提取最低字节
+	logpoint := ivol >> 24
+	hleax := (ivol >> 16) & 0xff
+	lheax := (ivol >> 8) & 0xff
+	lleax := ivol & 0xff
 
-	dwEcx := logpoint*2 - 0x7f            // 基础指数计算
-	dbl_xmm6 := math.Exp2(float64(dwEcx)) // 核心指数计算仅一次
+	dwEcx := logpoint*2 - 0x7f
+	dbl_xmm6 := math.Exp2(float64(dwEcx))
 
-	// 计算dbl_xmm4
 	var dbl_xmm4 float64
 	if hleax > 0x80 {
-		// 高位分支：合并指数计算
 		dbl_xmm4 = dbl_xmm6 * (64.0 + float64(hleax&0x7f)) / 64.0
 	} else {
-		// 低位分支：复用核心指数
 		dbl_xmm4 = dbl_xmm6 * float64(hleax) / 128.0
 	}
 
-	// 计算缩放因子
 	scale := 1.0
 	if (hleax & 0x80) != 0 {
 		scale = 2.0
 	}
 
-	// 预计算常量的倒数，优化除法
 	const (
-		inv32768   = 1.0 / 32768.0   // 2^15
-		inv8388608 = 1.0 / 8388608.0 // 2^23
+		inv32768   = 1.0 / 32768.0
+		inv8388608 = 1.0 / 8388608.0
 	)
 
-	// 计算低位分量
 	dbl_xmm3 := dbl_xmm6 * float64(lheax) * inv32768 * scale
 	dbl_xmm1 := dbl_xmm6 * float64(lleax) * inv8388608 * scale
 
-	// 合计最终结果
 	return dbl_xmm6 + dbl_xmm4 + dbl_xmm3 + dbl_xmm1
 }
 
-// IsStock 是否是股票,示例sz000001
 func IsStock(code string) bool {
 	return IsSZStock(code) || IsSHStock(code) || IsBJStock(code)
 }
@@ -309,7 +267,6 @@ func isBJStock(code string) bool {
 	return code[:2] == "92"
 }
 
-// IsETF 是否是基金,示例sz159558
 func IsETF(code string) bool {
 	if len(code) != 8 {
 		return false
@@ -329,7 +286,7 @@ func isSHETF(code string) bool {
 		return false
 	}
 	switch code[:2] {
-	case "50", "51", "52", "53", "56", "58": //55不是
+	case "50", "51", "52", "53", "56", "58":
 		return true
 	}
 
@@ -350,7 +307,6 @@ func isBJETF(code string) bool {
 	return false
 }
 
-// IsIndex 是否是指数,sh000001,sz399001,bj899100
 func IsIndex(code string) bool {
 	if len(code) != 8 {
 		return false
@@ -388,7 +344,6 @@ func isBJIndex(code string) bool {
 	return code[:3] == "899"
 }
 
-// AddPrefix 添加股票/基金代码前缀,针对股票/基金生效,例如000001,会增加前缀sz000001(平安银行),而不是sh000001(上证指数)
 func AddPrefix(code string) string {
 	if len(code) == 6 {
 		switch {

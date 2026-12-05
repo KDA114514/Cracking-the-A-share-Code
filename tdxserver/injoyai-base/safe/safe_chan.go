@@ -6,7 +6,6 @@ import (
 	"sync"
 )
 
-// NewChan 安全关闭的channel
 func NewChan[T any](cap ...int) *Chan[T] {
 	_cap := conv.Default(0, cap...)
 	return &Chan[T]{

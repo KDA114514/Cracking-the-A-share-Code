@@ -1,4 +1,3 @@
-// 实时行情报价模型 — Quote 含五档买卖盘、K 线、活跃度等；QuotesResp 为批量响应。
 package protocol
 
 import (
@@ -17,32 +16,32 @@ func (q QuotesResp) String() string {
 }
 
 type Quote struct {
-	Exchange       Exchange // 市场
-	Code           string   // 股票代码 6个ascii字符串
-	Active1        uint16   // 活跃度
-	K              K        //k线
-	ServerTime     string   // 时间
-	ReversedBytes0 int      // 保留(时间 ServerTime)
-	ReversedBytes1 int      // 保留 这个等于 负的收盘价格?
-	TotalHand      int      // 总手（东财的盘口-总手）
-	Intuition      int      // 现量（东财的盘口-现量）现在成交量
-	Amount         float64  // 金额（东财的盘口-金额）
-	InsideDish     int      // 内盘（东财的盘口-内盘）（和东财对不上）
-	OuterDisc      int      // 外盘（东财的盘口-外盘）（和东财对不上）
+	Exchange       Exchange
+	Code           string
+	Active1        uint16
+	K              K
+	ServerTime     string
+	ReversedBytes0 int
+	ReversedBytes1 int
+	TotalHand      int
+	Intuition      int
+	Amount         float64
+	InsideDish     int
+	OuterDisc      int
 
-	ReversedBytes2 int         // 保留，未知
-	ReversedBytes3 int         // 保留，未知,基金的昨收净值?
-	BuyLevel       PriceLevels // 5档买盘(买1-5)
-	SellLevel      PriceLevels // 5档卖盘(卖1-5)
+	ReversedBytes2 int
+	ReversedBytes3 int
+	BuyLevel       PriceLevels
+	SellLevel      PriceLevels
 
-	ReversedBytes4 uint16  // 保留，未知
-	ReversedBytes5 int     // 保留，未知
-	ReversedBytes6 int     // 保留，未知
-	ReversedBytes7 int     // 保留，未知
-	ReversedBytes8 int     // 保留，未知
-	ReversedBytes9 uint16  // 保留，未知
-	Rate           float64 // 涨速，好像都是0
-	Active2        uint16  // 活跃度
+	ReversedBytes4 uint16
+	ReversedBytes5 int
+	ReversedBytes6 int
+	ReversedBytes7 int
+	ReversedBytes8 int
+	ReversedBytes9 uint16
+	Rate           float64
+	Active2        uint16
 }
 
 func (q *Quote) String() string {
@@ -82,38 +81,11 @@ func (q quote) Frame(codes ...string) (*Frame, error) {
 	return f, nil
 }
 
-/*
-Decode
-0136
-0200  数量
-00  交易所
-303030303031 股票代码
-320b 活跃度？
-b212 昨天收盘价1186
-4c
-56
-10
-59
-87e6d10cf212b78fa801ae01293dc54e8bd740acb8670086ca1e0001af36ba0c4102b467b6054203a68a0184094304891992114405862685108d0100000000e8ff320b
-
-01 深圳交易所
-363030303038 股票代码
-5909
-8005
-46
-45
-02
-46
-8defd10c 服务时间
-c005bed2668e05be15804d8ba12cb3b13a0083c3034100badc029d014201bc990384f70443029da503b7af074403a6e501b9db044504a6e2028dd5048d050000000000005909
-*/
 func (q quote) Decode(bs []byte) QuotesResp {
 
-	//logs.Debug(hex.EncodeToString(bs))
 
 	resp := QuotesResp{}
 
-	//前2字节是什么?
 	bs = bs[2:]
 
 	number := Uint16(bs[:2])

@@ -1,4 +1,3 @@
-// 通达信实时行情数据获取
 package tdxsource
 
 import (
@@ -7,7 +6,6 @@ import (
 	inx "github.com/stock-analysis/tdxlib"
 )
 
-// QuoteItem 盘口5档报价
 type QuoteItem struct {
 	Exchange  string     `json:"exchange"`
 	Code      string     `json:"code"`
@@ -24,7 +22,6 @@ type QuoteItem struct {
 	SellVol   [5]int     `json:"sell_vol"`
 }
 
-// GetQuote 获取盘口5档报价
 func GetQuote(codes ...string) ([]QuoteItem, error) {
 	p, err := GetPool()
 	if err != nil {
@@ -45,7 +42,7 @@ func GetQuote(codes ...string) ([]QuoteItem, error) {
 				Low:       q.K.Low.Float64(),
 				Close:     q.K.Close.Float64(),
 				LastClose: q.K.Last.Float64(),
-				Volume:    q.TotalHand, // 总手（当日累计成交量），非现量(Intuition)
+				Volume:    q.TotalHand,
 				Amount:    q.Amount,
 			}
 			for i := 0; i < 5; i++ {
@@ -65,7 +62,6 @@ func GetQuote(codes ...string) ([]QuoteItem, error) {
 	return items, err
 }
 
-// BatchGetQuote 批量获取盘口报价（自动添加市场前缀）
 func BatchGetQuote(codes []string) ([]QuoteItem, error) {
 	prefixed := make([]string, len(codes))
 	for i, code := range codes {

@@ -1,30 +1,3 @@
-// 通达信分钟线 .lc1/.lc5/.15/.30/.60 文件解析
-//
-// 二进制结构（32字节/条，Little Endian）：
-//
-// 1分钟线 (minline/*.lc1) — tdxpy TdxMinBarReader:
-//   Offset  Size  Field      Type          Notes
-//   0       2     Date       uint16        编码: year=val/2048+2004, month_day=val%2048
-//   2       2     Time       uint16        分钟数(从午夜算起)
-//   4       4     Open       uint32        price*100
-//   8       4     High       uint32
-//   12      4     Low        uint32
-//   16      4     Close      uint32
-//   20      4     Amount     float32       成交额(元)
-//   24      4     Volume     uint32        成交量
-//   28      4     Reserved   uint32        (未使用)
-//
-// 5分钟线及fzline系列 (fzline/*.lc5/.15/.30/.60) — tdxpy TdxLCMinBarReader:
-//   Offset  Size  Field      Type          Notes
-//   0       2     Date       uint16        同上
-//   2       2     Time       uint16
-//   4       4     Open       float32       直接量
-//   8       4     High       float32
-//   12      4     Low        float32
-//   16      4     Close      float32
-//   20      4     Amount     float32
-//   24      4     Volume     uint32
-//   28      4     Reserved   uint32
 package local
 
 import (
@@ -37,21 +10,19 @@ import (
 	"github.com/stock-analysis/tdxsource"
 )
 
-// MinutePeriod 分钟线周期
 type MinutePeriod string
 
 const (
-	Period1Min  MinutePeriod = "1min"  // 1分钟
-	Period5Min  MinutePeriod = "5min"  // 5分钟
-	Period15Min MinutePeriod = "15min" // 15分钟
-	Period30Min MinutePeriod = "30min" // 30分钟
-	Period60Min MinutePeriod = "60min" // 60分钟
+	Period1Min  MinutePeriod = "1min"
+	Period5Min  MinutePeriod = "5min"
+	Period15Min MinutePeriod = "15min"
+	Period30Min MinutePeriod = "30min"
+	Period60Min MinutePeriod = "60min"
 )
 
-// minuteFileInfo 分钟线文件路径信息
 type minuteFileInfo struct {
-	dir string // 子目录名 (minline / fzline)
-	ext string // 扩展名 (lc1 / lc5 / 15 / 30 / 60)
+	dir string
+	ext string
 }
 
 var minutePeriodMap = map[MinutePeriod]minuteFileInfo{
@@ -62,15 +33,10 @@ var minutePeriodMap = map[MinutePeriod]minuteFileInfo{
 	Period60Min: {dir: "fzline", ext: "60"},
 }
 
-// isLc1Format 判断是否为 lc1（1分钟线）格式
-// lc1: OHLC 存储为 uint32 (price*100)
-// lc5/15/30/60: OHLC 存储为 float32
 func isLc1Format(period MinutePeriod) bool {
 	return period == Period1Min
 }
 
-// MinuteFilePath 构建分钟线文件路径
-// {tdx_path}/vipdoc/{market}/{dir}/{market}{code}.{ext}
 func MinuteFilePath(tdxPath, code string, period MinutePeriod) (string, error) {
 	info, ok := minutePeriodMap[period]
 	if !ok {
@@ -82,7 +48,6 @@ func MinuteFilePath(tdxPath, code string, period MinutePeriod) (string, error) {
 		fmt.Sprintf("%s%s.%s", market, clean, info.ext)), nil
 }
 
-// readDateAndTime 解码分钟线公用时间字段
 func readDateAndTime(dateVal uint16, timeVal uint16) (year, month, day, hour, minute int, ok bool) {
 	year = int(dateVal)/2048 + 2004
 	monthDay := int(dateVal) % 2048
@@ -102,7 +67,6 @@ func readDateAndTime(dateVal uint16, timeVal uint16) (year, month, day, hour, mi
 	return year, month, day, hour, minute, true
 }
 
-// readMinuteRecordsLc1 读取 1分钟线 (lc1) 格式：OHLC 为 uint32*100
 func readMinuteRecordsLc1(data []byte) []MinuteRecord {
 	recSize := 32
 	numRecs := len(data) / recSize
@@ -143,7 +107,6 @@ func readMinuteRecordsLc1(data []byte) []MinuteRecord {
 	return records
 }
 
-// readMinuteRecordsLc5 读取 5分钟线级 fzline 系列格式：OHLC 为 float32
 func readMinuteRecordsLc5(data []byte) []MinuteRecord {
 	recSize := 32
 	numRecs := len(data) / recSize
@@ -184,10 +147,6 @@ func readMinuteRecordsLc5(data []byte) []MinuteRecord {
 	return records
 }
 
-// ReadMinuteFile 读取通达信分钟线数据
-// code: 股票代码
-// tdxPath: 通达信安装目录
-// period: 分钟线周期
 func ReadMinuteFile(tdxPath, code string, period MinutePeriod) ([]MinuteRecord, error) {
 	filePath, err := MinuteFilePath(tdxPath, code, period)
 	if err != nil {

@@ -8,29 +8,24 @@ import (
 
 type List[T any] []T
 
-// Len 元素长度
 func (this List[T]) Len() int {
 	return len(this)
 }
 
-// Cap 总长
 func (this List[T]) Cap() int {
 	return cap(this)
 }
 
-// Swap 实现排序接口,交换元素
 func (this List[T]) Swap(i, j int) {
 	this[i], this[j] = this[j], this[i]
 }
 
-// Copy 复制
 func (this List[T]) Copy() List[T] {
 	ls := make(List[T], len(this))
 	copy(ls, this)
 	return ls
 }
 
-// getIdx 处理下标,支持负数-1表示最后1个,同python
 func (this List[T]) getIdx(idx int) int {
 	length := this.Len()
 	if idx < length && idx >= 0 {
@@ -42,12 +37,10 @@ func (this List[T]) getIdx(idx int) int {
 	return -1
 }
 
-// Exist 元素是否存在
 func (this List[T]) Exist(idx int) bool {
 	return this.getIdx(idx) >= 0
 }
 
-// Get 获取元素
 func (this List[T]) Get(idx int) (any, bool) {
 	if idx = this.getIdx(idx); idx >= 0 {
 		return this[idx], true
@@ -55,7 +48,6 @@ func (this List[T]) Get(idx int) (any, bool) {
 	return nil, false
 }
 
-// MustGet 获取元素,不存在返回nil
 func (this List[T]) MustGet(idx int) T {
 	if idx = this.getIdx(idx); idx >= 0 {
 		return this[idx]
@@ -64,12 +56,10 @@ func (this List[T]) MustGet(idx int) T {
 	return zero
 }
 
-// GetVar 获取数据转成*conv.Var
 func (this List[T]) GetVar(idx int) *conv.Var {
 	return conv.New(this.MustGet(idx))
 }
 
-// Set 替换元素,替换已有的元素
 func (this List[T]) Set(idx int, v T) List[T] {
 	if idx = this.getIdx(idx); idx >= 0 {
 		this[idx] = v
@@ -77,7 +67,6 @@ func (this List[T]) Set(idx int, v T) List[T] {
 	return this
 }
 
-// Reverse 倒序
 func (this List[T]) Reverse() List[T] {
 	for i := 0; i < this.Len()/2; i++ {
 		this.Swap(i, this.Len()-1-i)
@@ -85,7 +74,6 @@ func (this List[T]) Reverse() List[T] {
 	return this
 }
 
-// Sort 排序
 func (this List[T]) Sort(fn func(a, b T) bool) List[T] {
 	Sort(this, func(i, j int) bool {
 		return fn(this[i], this[j])
@@ -93,7 +81,6 @@ func (this List[T]) Sort(fn func(a, b T) bool) List[T] {
 	return this
 }
 
-// Where 筛选数据,参照SQL的命名
 func (this List[T]) Where(fn func(i int, v T) bool) List[T] {
 	cache := make([]T, 0, this.Len())
 	for i, v := range this {
@@ -104,7 +91,6 @@ func (this List[T]) Where(fn func(i int, v T) bool) List[T] {
 	return cache
 }
 
-// Del 移除元素
 func (this List[T]) Del(idx ...int) List[T] {
 	m := make(map[int]bool)
 	for _, v := range idx {
@@ -117,7 +103,6 @@ func (this List[T]) Del(idx ...int) List[T] {
 	})
 }
 
-// Cut 剪切,新值 , 安全的 list[start:end]
 func (this List[T]) Cut(start int, end ...int) List[T] {
 	_end := conv.Default(this.Len(), end...)
 	cache := List[T]{}
@@ -139,7 +124,6 @@ func (this List[T]) Cut(start int, end ...int) List[T] {
 	return cache
 }
 
-// Limit 取一定数量的数据,可选偏移值
 func (this List[T]) Limit(size int, offset ...int) List[T] {
 	start := conv.Default(0, offset...)
 	end := start + size
@@ -152,7 +136,6 @@ func (this List[T]) Limit(size int, offset ...int) List[T] {
 	return this[start:end]
 }
 
-// Split 分割
 func (this List[T]) Split(size int) []List[T] {
 	cache := make([]List[T], 0, this.Len()/size)
 	for i := 0; i < this.Len(); i += size {
@@ -161,14 +144,11 @@ func (this List[T]) Split(size int) []List[T] {
 	return cache
 }
 
-// Unmarshal 解析到ptr中
 func (this List[T]) Unmarshal(ptr any, p ...conv.UnmarshalParam) error {
 	return conv.Unmarshal(this, ptr, p...)
 }
 
-/******/
 
-// MergeAlternate 交替合并
 func (this List[T]) MergeAlternate(ls ...[]T) List[T] {
 	maxLen := this.Len()
 	totalLen := this.Len()
@@ -193,7 +173,6 @@ func (this List[T]) MergeAlternate(ls ...[]T) List[T] {
 	return res
 }
 
-// IsBand 是否是波段
 func (this List[T]) IsBand(f func(a, b T) bool) bool {
 	if this.Len() < 2 {
 		return true
@@ -211,7 +190,6 @@ func (this List[T]) IsBand(f func(a, b T) bool) bool {
 	return true
 }
 
-// IsSort 是否排序
 func (this List[T]) IsSort(f func(a, b T) bool) bool {
 	if this.Len() < 2 {
 		return true
@@ -224,11 +202,6 @@ func (this List[T]) IsSort(f func(a, b T) bool) bool {
 	return true
 }
 
-/*
-
-
-
- */
 
 type _sort[T any] struct {
 	lessFunc func(i, j int) bool

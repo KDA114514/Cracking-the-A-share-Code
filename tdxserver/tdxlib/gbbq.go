@@ -1,5 +1,3 @@
-// 股本变迁数据访问 — IGbbq 接口提供复权所需的 GetEquity/GetTurnover/GetXRXDs/GetFactors。
-// 支持从 SQLite 加载历史 XDXR 记录。
 package tdx
 
 import (
@@ -26,7 +24,6 @@ type (
 	DialGbbqFunc func(c *Client) (IGbbq, error)
 )
 
-// DefaultGbbqSpec 股本变迁定时刷新 spec（cron 秒级：每天 05:09）
 const DefaultGbbqSpec = "0 5 9 * * *"
 
 func WithGbbqRetry(retry int) GbbqOption {
@@ -75,10 +72,6 @@ func WithGbbqOption(op ...GbbqOption) GbbqOption {
 	}
 }
 
-// NewGbbq 创建股本变更权管理器
-//
-// 建表 SQL（与 xorm 旧版兼容）：
-//   CREATE TABLE IF NOT EXISTS `gbbq` (`Code` TEXT, `Time` DATETIME, `Category` INTEGER, `C1` REAL, `C2` REAL, `C3` REAL, `C4` REAL)
 func NewGbbq(op ...GbbqOption) (*Gbbq, error) {
 	s := &Gbbq{
 		spec:      DefaultGbbqSpec,
@@ -92,7 +85,6 @@ func NewGbbq(op ...GbbqOption) (*Gbbq, error) {
 
 	var err error
 
-	//初始化客户端
 	if s.c == nil {
 		if s.dialClient == nil {
 			s.dialClient = func() (*Client, error) { return DialDefault() }
@@ -103,7 +95,6 @@ func NewGbbq(op ...GbbqOption) (*Gbbq, error) {
 		}
 	}
 
-	// 初始化数据库
 	if s.db == nil {
 		if s.dialDB == nil {
 			s.dialDB = func() (*db.DB, error) {
@@ -123,7 +114,6 @@ func NewGbbq(op ...GbbqOption) (*Gbbq, error) {
 		return nil, err
 	}
 
-	// 定时/立即更新
 	err = NewTimer(s.spec, s.retry, s)
 
 	return s, err
@@ -160,7 +150,6 @@ func (gb *Gbbq) GetEquity(code string, t time.Time) *protocol.Equity {
 	gb.mu.RUnlock()
 	for i := len(ls) - 1; i >= 0; i-- {
 		v := ls[i]
-		//读取过来的是15:00,但是今天就生效了,把小时归零,方便判断
 		if v.IsEquity() && t.Unix() >= IntegerDay(v.Time).Unix() {
 			return v.Equity()
 		}
@@ -200,18 +189,14 @@ func (gb *Gbbq) GetFactors(code string, ks protocol.Klines) []*protocol.Factor {
 	return gb.GetXRXDs(code).Pre(ks).Factors()
 }
 
-// QFQ 把已获取的不复权日线 ks 转为前复权日线(对齐通达信桌面端, 四舍五入到分)。
-// 已有 K 线时用此方法; 若要一步到位拉取+复权用 QFQKlineDay。
 func (gb *Gbbq) QFQ(code string, ks protocol.Klines) protocol.Klines {
 	return protocol.ApplyQFQ(ks, gb.GetFactors(code, ks))
 }
 
-// HFQ 把已获取的不复权日线转为后复权日线。见 QFQ。
 func (gb *Gbbq) HFQ(code string, ks protocol.Klines) protocol.Klines {
 	return protocol.ApplyHFQ(ks, gb.GetFactors(code, ks))
 }
 
-// QFQKlineDay 一站式获取前复权日线(全量历史): 拉取不复权日K + 前复权(对齐通达信)。
 func (gb *Gbbq) QFQKlineDay(code string) (protocol.Klines, error) {
 	resp, err := gb.c.GetKlineDayAll(code)
 	if err != nil {
@@ -220,7 +205,6 @@ func (gb *Gbbq) QFQKlineDay(code string) (protocol.Klines, error) {
 	return gb.QFQ(code, resp.List), nil
 }
 
-// HFQKlineDay 一站式获取后复权日线(全量历史)。见 QFQKlineDay。
 func (gb *Gbbq) HFQKlineDay(code string) (protocol.Klines, error) {
 	resp, err := gb.c.GetKlineDayAll(code)
 	if err != nil {
@@ -273,7 +257,6 @@ func (gb *Gbbq) sort(m map[string][]*protocol.Gbbq) {
 	}
 }
 
-// loading 从 sqlite 加载全部 gbbq 数据，按代码分组
 func (gb *Gbbq) loading() (map[string][]*protocol.Gbbq, error) {
 	rows, err := gb.db.Query("SELECT `Code`, `Time`, `Category`, `C1`, `C2`, `C3`, `C4` FROM `gbbq` ORDER BY `Time` ASC")
 	if err != nil {
@@ -294,7 +277,6 @@ func (gb *Gbbq) loading() (map[string][]*protocol.Gbbq, error) {
 	return m, nil
 }
 
-// update 从服务器拉取最新 gbbq 数据，清空旧数据后批量写入
 func (gb *Gbbq) update() (map[string][]*protocol.Gbbq, error) {
 	gbbqs, err := gb.c.GetGbbqAll()
 	if err != nil {
@@ -304,7 +286,6 @@ func (gb *Gbbq) update() (map[string][]*protocol.Gbbq, error) {
 		if _, err = tx.Exec("DELETE FROM `gbbq`"); err != nil {
 			return err
 		}
-		// 预编译插入语句，提升批量插入性能
 		stmt, err := tx.Prepare("INSERT INTO `gbbq` (`Code`, `Time`, `Category`, `C1`, `C2`, `C3`, `C4`) VALUES (?, ?, ?, ?, ?, ?, ?)")
 		if err != nil {
 			return err

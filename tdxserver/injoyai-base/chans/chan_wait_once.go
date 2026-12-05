@@ -28,7 +28,6 @@ func (c WaitOnce[T]) Wait() T {
 	return v
 }
 
-// NewWaitOnce 只使用一次,
 func NewWaitOnce[T any]() WaitOnce[T] {
 	if waitOncePool.New == nil {
 		waitOncePool.New = func() any {

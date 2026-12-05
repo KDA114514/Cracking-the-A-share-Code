@@ -11,7 +11,6 @@ var (
 	defaultRandStr = "abcdefghigklmnopqrstuvwxyzABCDEFGHIGKLMNOPQRSTUVWXYZ0123456789"
 )
 
-// Rand 随机字符串
 func Rand(length int, str ...string) string {
 	if r == nil {
 		r = rand.New(rand.NewSource(time.Now().UnixNano()))

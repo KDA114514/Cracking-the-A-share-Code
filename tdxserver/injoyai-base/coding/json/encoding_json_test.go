@@ -16,14 +16,14 @@ type Test struct {
 }
 
 func TestEncoder_Encode(t *testing.T) {
-	m := Test{} //make(map[string]any)
+	m := Test{}
 	for i := 0; i < 100000; i++ {
 		Unmarshal([]byte(TestStr), &m)
 	}
 }
 
 func TestEncoder_Encode2(t *testing.T) {
-	m := Test{} //make(map[string]any)
+	m := Test{}
 	for i := 0; i < 100000; i++ {
 		json.Unmarshal([]byte(TestStr), &m)
 	}

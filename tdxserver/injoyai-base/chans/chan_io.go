@@ -22,7 +22,6 @@ type IO struct {
 	readCache []byte
 }
 
-// Write 实现io.Writer接口
 func (this *IO) Write(p []byte) (n int, err error) {
 	b := append([]byte(nil), p...)
 	select {
@@ -33,7 +32,6 @@ func (this *IO) Write(p []byte) (n int, err error) {
 	}
 }
 
-// ReadMessage 兼容老版ios.ReadMessage
 func (this *IO) ReadMessage() ([]byte, error) {
 	return this.ReadBytes()
 }
@@ -62,7 +60,6 @@ func (this *IO) Read(p []byte) (n int, err error) {
 		}
 	}
 
-	//从缓存(上次剩余的字节)复制数据到p
 	n = copy(p, this.readCache)
 	if n < len(this.readCache) {
 		this.readCache = this.readCache[n:]

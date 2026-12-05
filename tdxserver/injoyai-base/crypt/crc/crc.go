@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 )
 
-//========================================crc16========================================
 
 func Encrypt16(bs []byte, params ...Param16) []byte {
 	param := CRC16_MODBUS
@@ -28,7 +27,6 @@ func Encrypt16Base64(bs []byte, params ...Param16) string {
 	return base64.StdEncoding.EncodeToString(Encrypt16(bs, params...))
 }
 
-//========================================crc8========================================
 
 func Encrypt8(bs []byte, params ...Param8) byte {
 	param := CRC8

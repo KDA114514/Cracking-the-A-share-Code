@@ -7,9 +7,7 @@ import (
 	"github.com/injoyai/base/types"
 )
 
-//========================================EncryptCBC========================================
 
-// EncryptCBC aes.cbc加密 ,16位长度
 func EncryptCBC(bs, key []byte, ivs ...[]byte) (types.Bytes, error) {
 	return encryptCBC(bs, key, ivs...)
 }
@@ -34,9 +32,7 @@ func EncryptCBCBase64(bs, key []byte, iv ...[]byte) (string, error) {
 	return x.Base64(), err
 }
 
-//========================================DecryptCBC========================================
 
-// DecryptCBC aes.cbc解密 ,16位长度
 func DecryptCBC(bs, key []byte, ivs ...[]byte) (types.Bytes, error) {
 	return decryptCBC(bs, key, ivs...)
 }
@@ -61,9 +57,7 @@ func DecryptCBCBase64(bs, key []byte, ivs ...[]byte) (string, error) {
 	return x.Base64(), err
 }
 
-//========================================inside========================================
 
-// encryptCBC 字符串加密 CBC ,16位长度
 func encryptCBC(bs, key []byte, ivs ...[]byte) (types.Bytes, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {
@@ -83,7 +77,6 @@ func encryptCBC(bs, key []byte, ivs ...[]byte) (types.Bytes, error) {
 	return result, nil
 }
 
-// decryptCBC 字符串解密 ,16位长度
 func decryptCBC(bs, key []byte, ivs ...[]byte) (types.Bytes, error) {
 	block, err := aes.NewCipher(key)
 	if err != nil {

@@ -6,7 +6,6 @@ import (
 	"runtime/debug"
 )
 
-// Recover 错误捕捉
 func Recover(err *error, stack ...bool) {
 	if er := recover(); er != nil {
 		if err != nil {
@@ -19,7 +18,6 @@ func Recover(err *error, stack ...bool) {
 	}
 }
 
-// RecoverFunc 捕捉错误并执行函数
 func RecoverFunc(fn func(err any, stack []byte)) {
 	if fn != nil {
 		if e := recover(); e != nil {
@@ -28,7 +26,6 @@ func RecoverFunc(fn func(err any, stack []byte)) {
 	}
 }
 
-// Try 尝试运行,捕捉错误
 func Try(fn func() error, catch ...func(err error)) (err error) {
 	defer RecoverFunc(func(e any, stack []byte) {
 		err = fmt.Errorf("%v", e)
@@ -49,11 +46,6 @@ func Retry(fn func() error, retry ...int) (err error) {
 	return
 }
 
-/*
-Index 处理下标,支持负数-1表示最后1个
-超出±范围则返回-1
-可使用循环模式,对下标进行取余,就不会返回-1
-*/
 func Index(length int, index int, cycle ...bool) int {
 	if index < length && index >= 0 {
 		return index

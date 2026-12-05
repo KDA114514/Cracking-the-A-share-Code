@@ -102,24 +102,18 @@ func (this *Bool) IsTrue() bool {
 	return atomic.LoadUint32(&this.n) == 1
 }
 
-// ListenTrue 设置成true,发生变化并执行
 func (this *Bool) ListenTrue(fn func()) {
 	if atomic.CompareAndSwapUint32(&this.n, 0, 1) {
 		fn()
 	}
 }
 
-// ListenFalse 设置成false,发生变化并执行
 func (this *Bool) ListenFalse(fn func()) {
 	if atomic.CompareAndSwapUint32(&this.n, 1, 0) {
 		fn()
 	}
 }
 
-/*
-Once 执行一次
-区别于源码的sync.Once,源码等待函数执行完成
-*/
 type Once struct {
 	n uint32
 }

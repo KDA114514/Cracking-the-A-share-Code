@@ -4,11 +4,6 @@ import "sync"
 
 func WithMutex[K comparable, V any]() *_base[K, V] { return &_base[K, V]{m: make(map[K]V)} }
 
-/*
-
-
-
- */
 
 type _base[K comparable, V any] struct {
 	m  map[K]V

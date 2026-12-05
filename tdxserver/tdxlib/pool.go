@@ -1,4 +1,3 @@
-// 连接池 — IPool 接口（Get/Put/Do/Go）与 NewPool 简易实现，复用通达信连接。
 package tdx
 
 import (
@@ -17,7 +16,6 @@ type (
 	DialPoolFunc = func() (IPool, error)
 )
 
-// NewPool 简易版本的连接池
 func NewPool(dial func() (*Client, error), number int) (*Pool, error) {
 	if number <= 0 {
 		number = 1

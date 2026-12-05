@@ -7,9 +7,9 @@ import (
 )
 
 type Config struct {
-	CAFile string //server
-	CCFile string // client-crt
-	CKFile string // client-key
+	CAFile string
+	CCFile string
+	CKFile string
 }
 
 func (this Config) New() (*tls.Config, error) {

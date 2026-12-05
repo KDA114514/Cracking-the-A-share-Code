@@ -1,21 +1,3 @@
-// 通达信扩展市场日线解析（宏观数据专用）
-//
-// 扩展市场文件存储在：
-//
-//	{TDX_PATH}/vipdoc/ext/lday/{symbol}.day
-//
-// 二进制结构（32字节/条，Little Endian）：
-//
-//	tdxpy TdxExHqDailyBarReader 格式：<IffffIIf
-//	Offset  Size  Field       Type     Notes
-//	0       4     Date        uint32   YYYYMMDD
-//	4       4     Open        float32  直接量（非×100）
-//	8       4     High        float32
-//	12      4     Low         float32
-//	16      4     Close       float32
-//	20      4     Amount      float32  存为 uint32 bits，需 reinterpret
-//	24      4     Volume      uint32
-//	28      4     Jiesuan     float32  结算价
 package local
 
 import (
@@ -26,25 +8,21 @@ import (
 	"path/filepath"
 )
 
-// ExtDayRecord 扩展市场日线数据点
 type ExtDayRecord struct {
-	Date    string  `json:"date"` // YYYY-MM-DD
+	Date    string  `json:"date"`
 	Open    float64 `json:"open"`
 	High    float64 `json:"high"`
 	Low     float64 `json:"low"`
 	Close   float64 `json:"close"`
-	Volume  int64   `json:"volume"`  // 成交量
-	Amount  float64 `json:"amount"`  // 成交额
-	Jiesuan float64 `json:"jiesuan"` // 结算价
+	Volume  int64   `json:"volume"`
+	Amount  float64 `json:"amount"`
+	Jiesuan float64 `json:"jiesuan"`
 }
 
-// ExtDayFilePath 构建扩展市场日线文件路径
-// 新通达信(v7+)宏观数据实测位置: {tdx_path}/vipdoc/ds/lday/{symbol}.day
 func ExtDayFilePath(tdxPath, symbol string) string {
 	return filepath.Join(tdxPath, "vipdoc", "ds", "lday", fmt.Sprintf("%s.day", symbol))
 }
 
-// extDayFields 是 vipdoc/ds/lday/*.day 的 32 字节定长记录（扩展日线与期货/外汇/宏观共用）。
 type extDayFields struct {
 	Date    string
 	Open    float64
@@ -56,11 +34,6 @@ type extDayFields struct {
 	Jiesuan float64
 }
 
-// decodeExtDay 解析 32 字节 LE 定长记录：价格非正、日期越界的记录跳过；一条有效记录都没有则报错。
-//
-// 扩展日线（ReadExtDayFile）与期货/外汇/宏观（ReadFuturesDayFile）是**同一种文件格式**，
-// 原实现逐行相同。两个导出入口按红线原样保留（兜底数据源与对账口径），只合并内部解码。
-// label 决定错误文案（"扩展日线文件"/"扩展市场文件"），必须由调用方传。
 func decodeExtDay[T any](filePath, label string, toRecord func(extDayFields) T) ([]T, error) {
 	data, err := os.ReadFile(filePath)
 	if err != nil {
@@ -83,7 +56,6 @@ func decodeExtDay[T any](filePath, label string, toRecord func(extDayFields) T) 
 		volume := binary.LittleEndian.Uint32(data[i+24 : i+28])
 		jiesuan := math.Float32frombits(binary.LittleEndian.Uint32(data[i+28 : i+32]))
 
-		// 过滤无效数据
 		if openP <= 0 || highP <= 0 || lowP <= 0 || closeP <= 0 {
 			continue
 		}
@@ -113,9 +85,6 @@ func decodeExtDay[T any](filePath, label string, toRecord func(extDayFields) T) 
 	return records, nil
 }
 
-// ReadExtDayFile 读取扩展市场日线数据（宏观指标）
-// tdxPath: 通达信安装目录
-// symbol: 代码，格式如 "38#8_APCEX"（市场#品种）
 func ReadExtDayFile(tdxPath, symbol string) ([]ExtDayRecord, error) {
 	return decodeExtDay(ExtDayFilePath(tdxPath, symbol), "扩展日线文件",
 		func(f extDayFields) ExtDayRecord {

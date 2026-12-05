@@ -1,4 +1,3 @@
-// 北交所股票代码列表 — 从 bse.cn 拉取并解析北交所上市公司代码。
 package bse
 
 import (
@@ -14,13 +13,11 @@ import (
 )
 
 const (
-	// UrlCodes 最后跟的是时间戳(ms),但是随便什么时间戳都能请求成功
 	UrlCodes = "https://www.bse.cn/nqhqController/nqhq_en.do?callback=jQuery3710848510589806625_%d"
 )
 
 func GetCodes() ([]*Code, error) {
 	list := []*Code(nil)
-	//这个200预防下bug,除非北京上市公司有4000个
 	for page := 0; page < 200; page++ {
 		ls, done, err := getCodes(page)
 		if err != nil {
@@ -61,7 +58,6 @@ func getCodes(page int) (_ []*Code, last bool, err error) {
 		return nil, false, err
 	}
 
-	//处理数据
 	i := bytes.IndexByte(bs, '(')
 	if len(bs) < 1 || len(bs) <= i {
 		return nil, false, errors.New("未知错误: " + string(bs))
@@ -90,14 +86,14 @@ type Codes struct {
 }
 
 type Code struct {
-	Date      string  `json:"hqjsrq"` //日期
-	Code      string  `json:"hqzqdm"` //代码
-	Name      string  `json:"hqzqjc"` //名称
-	LastClose float64 `json:"hqzrsp"` //前一天收盘价
-	Open      float64 `json:"hqjrkp"` //开盘价
-	High      float64 `json:"hqzgcj"` //最高价
-	Low       float64 `json:"hqzdcj"` //最低价
-	Last      float64 `json:"hqzjcj"` //最新价/收盘价
-	Volume    int     `json:"hqcjsl"` //成交量,股
-	Amount    float64 `json:"hqcjje"` //成交额,元
+	Date      string  `json:"hqjsrq"`
+	Code      string  `json:"hqzqdm"`
+	Name      string  `json:"hqzqjc"`
+	LastClose float64 `json:"hqzrsp"`
+	Open      float64 `json:"hqjrkp"`
+	High      float64 `json:"hqzgcj"`
+	Low       float64 `json:"hqzdcj"`
+	Last      float64 `json:"hqzjcj"`
+	Volume    int     `json:"hqcjsl"`
+	Amount    float64 `json:"hqcjje"`
 }

@@ -1,13 +1,7 @@
-// Package crc16 implements the 16-bit cyclic redundancy check, or CRC-16, checksum.
-//
-// It provides parameters for the majority of well-known CRC-16 algorithms.
 package crc
 
 import "math/bits"
 
-// Param16 represents parameters of CRC-16 algorithms.
-// More information about algorithms parametrization and parameter descriptions
-// can be found here - http://www.zlib.net/crc_v3.txt
 type Param16 struct {
 	Poly   uint16
 	Init   uint16
@@ -18,10 +12,6 @@ type Param16 struct {
 	Name   string
 }
 
-// Predefined CRC-16 algorithms.
-// List of algorithms with their parameters borrowed from here -  http://reveng.sourceforge.net/crc-catalogue/16.htm
-//
-// The variables can be used to create Table for the selected algorithm.
 var (
 	CRC16_ARC         = Param16{0x8005, 0x0000, true, true, 0x0000, 0xBB3D, "CRC-16/ARC"}
 	CRC16_AUG_CCITT   = Param16{0x1021, 0x1D0F, false, false, 0x0000, 0xE5CC, "CRC-16/AUG-CCITT"}
@@ -48,13 +38,11 @@ var (
 	CRC16_XMODEM      = Param16{0x1021, 0x0000, false, false, 0x0000, 0x31C3, "CRC-16/XMODEM"}
 )
 
-// Table16 is a 256-word table representing polinomial and algorithm settings for efficient processing.
 type Table16 struct {
 	params Param16
 	data   [256]uint16
 }
 
-// MakeTable16 returns the Table constructed from the specified algorithm.
 func MakeTable16(params Param16) *Table16 {
 	table := new(Table16)
 	table.params = params
@@ -72,12 +60,10 @@ func MakeTable16(params Param16) *Table16 {
 	return table
 }
 
-// Init16 returns the initial value for CRC register corresponding to the specified algorithm.
 func Init16(table *Table16) uint16 {
 	return table.params.Init
 }
 
-// Update16 returns the result of adding the bytes in data to the crc.
 func Update16(crc uint16, data []byte, table *Table16) uint16 {
 	for _, d := range data {
 		if table.params.RefIn {
@@ -88,7 +74,6 @@ func Update16(crc uint16, data []byte, table *Table16) uint16 {
 	return crc
 }
 
-// Complete16 returns the result of CRC calculation and post-calculation processing of the crc.
 func Complete16(crc uint16, table *Table16) uint16 {
 	if table.params.RefOut {
 		return bits.Reverse16(crc) ^ table.params.XorOut
@@ -96,7 +81,6 @@ func Complete16(crc uint16, table *Table16) uint16 {
 	return crc ^ table.params.XorOut
 }
 
-// Checksum16 returns CRC checksum of data usign scpecified algorithm represented by the Table.
 func Checksum16(data []byte, table *Table16) uint16 {
 	if table == nil {
 		return 0

@@ -37,7 +37,6 @@ func (this *coroutine) OnErr(f func(err error)) {
 	this.onErr = f
 }
 
-// SetTimeout 设置超时
 func (this *coroutine) SetTimeout(timeout time.Duration) {
 	if this.cancel != nil {
 		this.cancel()
@@ -45,7 +44,6 @@ func (this *coroutine) SetTimeout(timeout time.Duration) {
 	this.ctx, this.cancel = context.WithTimeout(context.Background(), timeout)
 }
 
-// Go 执行
 func (this *coroutine) Go(f func()) <-chan struct{} {
 	return this.do(func(ctx context.Context) error {
 		f()
@@ -53,7 +51,6 @@ func (this *coroutine) Go(f func()) <-chan struct{} {
 	})
 }
 
-// GoRetry 执行并重试
 func (this *coroutine) GoRetry(f func() error, retry int) <-chan struct{} {
 	return this.do(func(ctx context.Context) (err error) {
 		for i := 0; i <= retry; i++ {

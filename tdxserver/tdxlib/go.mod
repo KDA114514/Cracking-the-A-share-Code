@@ -37,6 +37,4 @@ require (
 	modernc.org/sqlite v1.57.0 // indirect
 )
 
-// injoyai/base 本地化：上游作者已停更，v1.2.23 是最后一版；
-// maps/wait.async 的 list/syncResult 无锁（数据竞争，补丁说明见 injoyai-base/maps/wait/map_wait.go）
 replace github.com/injoyai/base => ../injoyai-base

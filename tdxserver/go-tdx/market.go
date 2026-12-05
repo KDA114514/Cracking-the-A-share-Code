@@ -2,7 +2,6 @@ package tdxsource
 
 import "strings"
 
-// CleanCode 去掉 SH/SZ/BJ 前后缀，返回 6 位纯代码。
 func CleanCode(code string) string {
 	c := strings.ToUpper(strings.TrimSpace(code))
 	if len(c) <= 6 {
@@ -19,7 +18,6 @@ func CleanCode(code string) string {
 	return c
 }
 
-// MarketOf 6 位证券代码 → 交易所（SH/SZ/BJ），无法判定返回空串。
 func MarketOf(code string) string {
 	if len(code) != 6 {
 		return ""
@@ -43,7 +41,6 @@ func MarketOf(code string) string {
 	return ""
 }
 
-// IndexMarketOf 6 位指数代码 → 交易所（SH/SZ/BJ）。
 func IndexMarketOf(code string) string {
 	if len(code) != 6 {
 		return ""
@@ -59,7 +56,6 @@ func IndexMarketOf(code string) string {
 	return ""
 }
 
-// IsETFCode 是否 ETF/场内基金。
 func IsETFCode(code string) bool {
 	if len(code) != 6 {
 		return false

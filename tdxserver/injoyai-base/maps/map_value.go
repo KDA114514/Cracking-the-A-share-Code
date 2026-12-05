@@ -6,8 +6,8 @@ import (
 )
 
 type Value[V any] struct {
-	Value V     //值
-	valid int64 //纳秒
+	Value V
+	valid int64
 }
 
 func (this *Value[V]) Var() *conv.Var {
@@ -15,7 +15,6 @@ func (this *Value[V]) Var() *conv.Var {
 	return conv.New(v)
 }
 
-// Val 获取值,返回值和是否存在(是否有效)
 func (this *Value[V]) Val() (V, bool) {
 	if this.Valid() {
 		return this.Value, true
@@ -24,13 +23,10 @@ func (this *Value[V]) Val() (V, bool) {
 	return zero, false
 }
 
-// Valid 是否在有效期内,即数据是否有效
-// 有效期小于等于0表示永久有效,不过期
 func (this *Value[V]) Valid() bool {
 	return this.valid <= 0 || this.valid > time.Now().UnixNano()
 }
 
-// SetExpiration 设置有效期
 func (this *Value[V]) SetExpiration(expiration ...time.Duration) {
 	if !this.Valid() {
 		return

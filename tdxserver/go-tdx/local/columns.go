@@ -1,8 +1,5 @@
-// 通达信 gpcw.dat 财务字段名映射
-// 与 mootdx/financial/columns.py 保持一致
 package local
 
-// FinanceFieldNames gpcw.dat 每个位置的字段名（从 position 0 开始）
 var FinanceFieldNames = []string{
 	"基本每股收益",
 	"扣除非经常性损益每股收益",
@@ -590,21 +587,17 @@ var FinanceFieldNames = []string{
 	"发行债券支付的现金(万元)",
 }
 
-// FinanceFieldsCount 财务字段总数
 const FinanceFieldsCount = 584
 
-// ValuesToMap 将 float64 切片转换为带字段名的 map
 func ValuesToMap(values []float64, positions ...int) map[string]float64 {
 	result := make(map[string]float64, len(values))
 	if positions == nil {
-		// 返回所有字段
 		for i, v := range values {
 			if i < len(FinanceFieldNames) {
 				result[FinanceFieldNames[i]] = v
 			}
 		}
 	} else {
-		// 只返回指定位置的字段
 		for _, pos := range positions {
 			if pos < len(values) && pos < len(FinanceFieldNames) {
 				result[FinanceFieldNames[pos]] = values[pos]
@@ -614,28 +607,27 @@ func ValuesToMap(values []float64, positions ...int) map[string]float64 {
 	return result
 }
 
-// KeyFinanceIndices 关键财务指标的字段位置索引
 var KeyFinanceIndices = struct {
-	BasicEPS            int // 基本每股收益
-	NonRecurringEPS     int // 扣非每股收益
-	BookValuePerShare   int // 每股净资产
-	CapitalReserve      int // 每股资本公积金
-	UndistributedProfit int // 每股未分配利润
-	ROE                 int // 净资产收益率
-	NetProfitMargin     int // 销售净利率
-	GrossMargin         int // 销售毛利率
-	RevenueGrowth       int // 营业收入增长率
-	NetProfitGrowth     int // 净利润增长率
-	TotalRevenue        int // 营业收入
-	NetProfit           int // 净利润
-	TotalAssets         int // 总资产
-	TotalLiabilities    int // 总负债
-	OperatingCashFlow   int // 经营活动现金流净额
-	AssetLiabilityRatio int // 资产负债率
-	TotalShares         int // 总股本
-	FloatShares         int // 已上市流通A股
-	ShareholderCount    int // 股东人数
-	Employees           int // 员工总数
+	BasicEPS            int
+	NonRecurringEPS     int
+	BookValuePerShare   int
+	CapitalReserve      int
+	UndistributedProfit int
+	ROE                 int
+	NetProfitMargin     int
+	GrossMargin         int
+	RevenueGrowth       int
+	NetProfitGrowth     int
+	TotalRevenue        int
+	NetProfit           int
+	TotalAssets         int
+	TotalLiabilities    int
+	OperatingCashFlow   int
+	AssetLiabilityRatio int
+	TotalShares         int
+	FloatShares         int
+	ShareholderCount    int
+	Employees           int
 }{
 	BasicEPS:            0,
 	NonRecurringEPS:     1,
@@ -643,18 +635,18 @@ var KeyFinanceIndices = struct {
 	BookValuePerShare:   3,
 	CapitalReserve:      4,
 	ROE:                 5,
-	NetProfitMargin:     198, // 销售净利率(%)
-	GrossMargin:         201, // 销售毛利率(%)(非金融类指标)
-	RevenueGrowth:       182, // 营业收入增长率(%)
-	NetProfitGrowth:     183, // 净利润增长率(%)
+	NetProfitMargin:     198,
+	GrossMargin:         201,
+	RevenueGrowth:       182,
+	NetProfitGrowth:     183,
 	TotalRevenue:        73,
-	NetProfit:           94, // 五、净利润
+	NetProfit:           94,
 	TotalAssets:         39,
 	TotalLiabilities:    62,
-	OperatingCashFlow:   106, // 经营活动产生的现金流量净额
-	AssetLiabilityRatio: 209, // 资产负债率(%)
-	TotalShares:         237, // 总股本
+	OperatingCashFlow:   106,
+	AssetLiabilityRatio: 209,
+	TotalShares:         237,
 	FloatShares:         238,
-	ShareholderCount:    241, // 股东人数(户)
-	Employees:           319, // 员工总数(人)
+	ShareholderCount:    241,
+	Employees:           319,
 }

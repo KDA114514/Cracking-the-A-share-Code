@@ -1,4 +1,3 @@
-// 历史分时数据模型 — 按日期+代码请求历史分时（TypeHistoryMinute 0x0FB4）。
 package protocol
 
 import (
@@ -35,11 +34,7 @@ func (h historyMinute) Decode(bs []byte) (*MinuteResp, error) {
 	}
 
 	multiple := Price(1) * 10
-	//if bs[5] > 0x40 {
-	//multiple = 10
-	//}
 
-	//2-4字节是啥?
 	bs = bs[6:]
 
 	lastPrice := Price(0)
@@ -47,7 +42,7 @@ func (h historyMinute) Decode(bs []byte) (*MinuteResp, error) {
 	for i := uint16(0); i < resp.Count; i++ {
 		var price Price
 		bs, price = GetPrice(bs)
-		bs, _ = GetPrice(bs) //这个是什么
+		bs, _ = GetPrice(bs)
 		lastPrice += price
 		var number int
 		bs, number = CutInt(bs)

@@ -1,4 +1,3 @@
-// 工作日历 — Workday 计算交易日，结合 db 持久化与定时刷新（DialWorkdayFunc）。
 package tdx
 
 import (
@@ -19,7 +18,6 @@ type (
 	DialWorkdayFunc func(c *Client) (*Workday, error)
 )
 
-// DefaultWorkdaySpec 工作日历定时刷新 spec（cron 秒级：每天 03:09）
 const DefaultWorkdaySpec = "0 3 9 * * *"
 
 func WithWorkdaySpec(spec string) WorkdayOption {
@@ -77,10 +75,6 @@ func NewWorkdaySqlite(op ...WorkdayOption) (*Workday, error) {
 	return NewWorkday(op...)
 }
 
-// NewWorkday 创建工作日管理器
-//
-// 建表 SQL（与 xorm 旧版兼容）：
-//   CREATE TABLE IF NOT EXISTS `workday` (`ID` INTEGER PRIMARY KEY AUTOINCREMENT, `Unix` INTEGER, `Date` TEXT)
 func NewWorkday(op ...WorkdayOption) (*Workday, error) {
 
 	w := &Workday{
@@ -124,7 +118,6 @@ func NewWorkday(op ...WorkdayOption) (*Workday, error) {
 		}
 	}
 
-	//设置定时器,每天早上9点更新数据,8点多获取不到今天的数据
 	err = NewTimer(w.spec, w.retry, w)
 
 	return w, err
@@ -141,14 +134,12 @@ type Workday struct {
 	cache maps.Bit
 }
 
-// Update 更新
 func (w *Workday) Update() error {
 
 	if w.c == nil {
 		return errors.New("client is nil")
 	}
 
-	//获取全部工作日,按时间升序
 	rows, err := w.db.Query("SELECT `Unix` FROM `workday` ORDER BY `Unix` ASC")
 	if err != nil {
 		return err
@@ -189,17 +180,14 @@ func (w *Workday) Update() error {
 	return nil
 }
 
-// Is 是否是工作日
 func (w *Workday) Is(t time.Time) bool {
 	return w.cache.Get(uint64(IntegerDay(t).Add(time.Hour * 15).Unix()))
 }
 
-// TodayIs 今天是否是工作日
 func (w *Workday) TodayIs() bool {
 	return w.Is(time.Now())
 }
 
-// RangeYear 遍历一年的所有工作日
 func (w *Workday) RangeYear(year int, f func(t time.Time) bool) {
 	w.Range(
 		time.Date(year, 1, 1, 0, 0, 0, 0, time.Local),
@@ -208,7 +196,6 @@ func (w *Workday) RangeYear(year int, f func(t time.Time) bool) {
 	)
 }
 
-// Range 遍历指定范围的工作日,推荐start带上时间15:00,这样当天小于15点不会触发
 func (w *Workday) Range(start, end time.Time, f func(t time.Time) bool) {
 	start = conv.Select(start.Before(protocol.ExchangeEstablish), protocol.ExchangeEstablish, start)
 	for ; start.Before(end); start = start.Add(time.Hour * 24) {
@@ -228,11 +215,9 @@ func (w *Workday) IterYear(year int, desc ...bool) iter.Seq[time.Time] {
 	)
 }
 
-// Iter 遍历指定范围的工作日,推荐start带上时间15:00,这样当天小于15点不会触发
 func (w *Workday) Iter(start, end time.Time, desc ...bool) iter.Seq[time.Time] {
 	start = conv.Select(start.Before(protocol.ExchangeEstablish), protocol.ExchangeEstablish, start)
 	if len(desc) > 0 && desc[0] {
-		//倒序遍历
 		return func(yield func(time.Time) bool) {
 			for ; end.After(start); end = end.Add(-time.Hour * 24) {
 				if w.Is(end) {
@@ -243,7 +228,6 @@ func (w *Workday) Iter(start, end time.Time, desc ...bool) iter.Seq[time.Time] {
 			}
 		}
 	}
-	//正序遍历
 	return func(yield func(time.Time) bool) {
 		for ; start.Before(end); start = start.Add(time.Hour * 24) {
 			if w.Is(start) {
@@ -255,11 +239,10 @@ func (w *Workday) Iter(start, end time.Time, desc ...bool) iter.Seq[time.Time] {
 	}
 }
 
-// WorkdayModel 工作日
 type WorkdayModel struct {
-	ID   int64  `json:"id"`   //主键
-	Unix int64  `json:"unix"` //时间戳
-	Date string `json:"date"` //日期
+	ID   int64  `json:"id"`
+	Unix int64  `json:"unix"`
+	Date string `json:"date"`
 }
 
 func (w *WorkdayModel) TableName() string {

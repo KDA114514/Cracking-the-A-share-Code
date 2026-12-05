@@ -1,4 +1,3 @@
-// K 线数据模型 — KlineReq 构造 K 线请求（单次≤800 条），支持多周期与代码校验。
 package protocol
 
 import (
@@ -26,12 +25,12 @@ func (k *KlineReq) Bytes(Type uint8) (types.Bytes, error) {
 		return nil, errors.New("股票代码长度错误")
 	}
 	data := []byte{k.Exchange.Uint8(), 0x0}
-	data = append(data, []byte(k.Code)...) //这里怎么是正序了？
+	data = append(data, []byte(k.Code)...)
 	data = append(data, Type, 0x0)
 	data = append(data, 0x01, 0x0)
 	data = append(data, Bytes(k.Start)...)
 	data = append(data, Bytes(k.Count)...)
-	data = append(data, make([]byte, 10)...) //未知啥含义
+	data = append(data, make([]byte, 10)...)
 	return data, nil
 }
 
@@ -41,17 +40,17 @@ type KlineResp struct {
 }
 
 type Kline struct {
-	Last      Price     //昨日收盘价
-	Open      Price     //开盘价
-	High      Price     //最高价
-	Low       Price     //最低价
-	Close     Price     //收盘价,如果是当天,则是最新价/实时价
-	Order     int       //成交单数,不一定有值
-	Volume    int64     //成交量
-	Amount    Price     //成交额
-	Time      time.Time //时间
-	UpCount   int       //上涨数量,指数有效
-	DownCount int       //下跌数量,指数有效
+	Last      Price
+	Open      Price
+	High      Price
+	Low       Price
+	Close     Price
+	Order     int
+	Volume    int64
+	Amount    Price
+	Time      time.Time
+	UpCount   int
+	DownCount int
 }
 
 func (k *Kline) String() string {
@@ -64,17 +63,14 @@ func (k *Kline) String() string {
 	)
 }
 
-// RisePrice 涨跌金额,第一个数据不准，仅做参考
 func (k *Kline) RisePrice() Price {
 	if k.Last == 0 {
-		//稍微数据准确点，没减去0这么夸张，还是不准的
 		return k.Close - k.Open
 	}
 	return k.Close - k.Last
 
 }
 
-// RiseRate 涨跌比例/涨跌幅,第一个数据不准，仅做参考
 func (k *Kline) RiseRate() float64 {
 	if k.Last == 0 {
 		return float64(k.Close-k.Open) / float64(k.Open) * 100
@@ -84,27 +80,6 @@ func (k *Kline) RiseRate() float64 {
 
 type kline struct{}
 
-/*
-Frame
-Prefix: 0c
-MsgID: 0208d301
-Control: 01
-Length: 1c00
-Length: 1c00
-Type: 2d05
-Data: 000030303030303104000100a401a40100000000000000000000
-
-Data:
-Exchange: 00
-Unknown: 00
-Code: 303030303031
-Type: 04
-Unknown: 00
-Unknown: 0100
-Start: a401
-Count: a401
-Append: 00000000000000000000
-*/
 func (kline) Frame(Type uint8, code string, start, count uint16) (*Frame, error) {
 	if count > 800 {
 		return nil, errors.New("单次数量不能超过800")
@@ -116,12 +91,12 @@ func (kline) Frame(Type uint8, code string, start, count uint16) (*Frame, error)
 	}
 
 	data := []byte{exchange.Uint8(), 0x0}
-	data = append(data, []byte(number)...) //这里怎么是正序了？
+	data = append(data, []byte(number)...)
 	data = append(data, Type, 0x0)
 	data = append(data, 0x01, 0x0)
 	data = append(data, Bytes(start)...)
 	data = append(data, Bytes(count)...)
-	data = append(data, make([]byte, 10)...) //未知啥含义
+	data = append(data, make([]byte, 10)...)
 
 	return &Frame{
 		Control: Control01,
@@ -140,7 +115,7 @@ func (kline) Decode(bs []byte, c KlineCache) (*KlineResp, error) {
 	}
 	bs = bs[2:]
 
-	var last Price //上条数据(昨天)的收盘价
+	var last Price
 	for i := uint16(0); i < resp.Count; i++ {
 		k := &Kline{
 			Time: GetTime([4]byte(bs[:4]), c.Type),
@@ -162,32 +137,17 @@ func (kline) Decode(bs []byte, c KlineCache) (*KlineResp, error) {
 		k.Low = open + last + low
 		last = last + open + _close
 
-		/*
-			发现不同的K线数据处理不一致,测试如下:
-			1分: 需要除以100
-			5分: 需要除以100
-			15分: 需要除以100
-			30分: 需要除以100
-			60分: 需要除以100
-			日: 不需要操作
-			周: 不需要操作
-			月: 不需要操作
-			季: 不需要操作
-			年: 不需要操作
-
-		*/
 		k.Volume = int64(getVolume(Uint32(bs[:4])))
 		bs = bs[4:]
 		switch c.Type {
 		case TypeKlineMinute, TypeKline5Minute, TypeKlineMinute2, TypeKline15Minute, TypeKline30Minute, TypeKline60Minute, TypeKlineDay2:
 			k.Volume /= 100
 		}
-		k.Amount = Price(getVolume(Uint32(bs[:4])) * 1000) //从元转为厘,并去除多余的小数
+		k.Amount = Price(getVolume(Uint32(bs[:4])) * 1000)
 		bs = bs[4:]
 
 		switch c.Kind {
 		case KindIndex:
-			//指数和股票的差别,指数多解析4字节,并处理成交量*100
 			k.Volume *= 100
 			k.UpCount = conv.Int([]byte{bs[1], bs[0]})
 			k.DownCount = conv.Int([]byte{bs[3], bs[2]})
@@ -201,17 +161,15 @@ func (kline) Decode(bs []byte, c KlineCache) (*KlineResp, error) {
 }
 
 type KlineCache struct {
-	Type uint8  //1分钟,5分钟,日线等
-	Kind string //指数,个股等
+	Type uint8
+	Kind string
 }
 
-// FixKlineTime 修复盘内下午(13~15点)拉取数据的时候,11.30的时间变成13.00
 func FixKlineTime(ks []*Kline) []*Kline {
 	if len(ks) == 0 {
 		return ks
 	}
 	now := time.Now()
-	//只有当天下午13~15点之间才会出现的时间问题
 	node1 := time.Date(now.Year(), now.Month(), now.Day(), 13, 0, 0, 0, now.Location())
 	node2 := time.Date(now.Year(), now.Month(), now.Day(), 15, 0, 0, 0, now.Location())
 	if ks[len(ks)-1].Time.Unix() < node1.Unix() || ks[len(ks)-1].Time.Unix() > node2.Unix() {
@@ -231,7 +189,6 @@ func FixKlineTime(ks []*Kline) []*Kline {
 
 type Klines []*Kline
 
-// LastPrice 获取最后一个K线的收盘价
 func (ks Klines) LastPrice() Price {
 	if len(ks) == 0 {
 		return 0
@@ -276,7 +233,6 @@ func (ks Klines) Kline(t time.Time, last Price) *Kline {
 	return k
 }
 
-// Merge 合并成其他类型的K线
 func (ks Klines) Merge(n int) Klines {
 	if n <= 1 {
 		return ks
@@ -303,7 +259,6 @@ func (ks Klines) Merge(n int) Klines {
 	return res
 }
 
-// Merge241 合并成其他类型的K线
 func (ks Klines) Merge241(n int) Klines {
 	mDay := make(map[string]Klines)
 	for _, v := range ks {
@@ -314,14 +269,12 @@ func (ks Klines) Merge241(n int) Klines {
 	result := Klines{}
 
 	for dateStr, dayKs := range mDay {
-		// 构建 minute → K 映射
 		m := make(map[string]*Kline, len(dayKs))
 		for _, k := range dayKs {
 			key := k.Time.Format(timeFormat)
 			m[key] = k
 		}
 
-		// 按 times 构建标准 241 根分钟
 		std := make([]*Kline, 0, len(times241))
 		var lastClose Price
 		for _, key := range times241 {
@@ -350,10 +303,8 @@ func (ks Klines) Merge241(n int) Klines {
 			continue
 		}
 
-		// 先把第一根独立 K 线直接加入结果
 		result = append(result, std[0])
 
-		// 从第二根开始 N 分钟合并
 		for i := 1; i < lenStd; {
 
 			k2 := &Kline{
@@ -403,7 +354,6 @@ func (ks Klines) Merge241(n int) Klines {
 
 var (
 	times241 = []string{
-		// 上午 09:30 – 11:29
 		"09:30", "09:31", "09:32", "09:33", "09:34", "09:35", "09:36", "09:37", "09:38", "09:39",
 		"09:40", "09:41", "09:42", "09:43", "09:44", "09:45", "09:46", "09:47", "09:48", "09:49",
 		"09:50", "09:51", "09:52", "09:53", "09:54", "09:55", "09:56", "09:57", "09:58", "09:59",
@@ -418,7 +368,6 @@ var (
 		"11:20", "11:21", "11:22", "11:23", "11:24", "11:25", "11:26", "11:27", "11:28", "11:29",
 		"11:30",
 
-		// 下午 13:01 – 15:00
 		"13:01", "13:02", "13:03", "13:04", "13:05", "13:06", "13:07", "13:08", "13:09", "13:10",
 		"13:11", "13:12", "13:13", "13:14", "13:15", "13:16", "13:17", "13:18", "13:19", "13:20",
 		"13:21", "13:22", "13:23", "13:24", "13:25", "13:26", "13:27", "13:28", "13:29", "13:30",

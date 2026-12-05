@@ -12,7 +12,6 @@ type (
 	Safe = Generic[any, any]
 )
 
-// NewSafe 新建
 func NewSafe() *Safe {
 	return NewGeneric[any, any]()
 }
@@ -25,36 +24,30 @@ func NewGeneric[K comparable, V any]() *Generic[K, V] {
 	return e
 }
 
-// Generic 读写分离,适合读多写少
-// 千万次写速度 8.3s,
-// 千万次读速度 2.3s
 type Generic[K comparable, V any] struct {
-	m                     types.Mapper[K, *Value[V]] //接口
-	hmu                   sync.Map                   //函数锁
-	clearOnce             sync.Once                  //清理过期数据,单次执行
-	conv.ExtendGeneric[K]                            //接口
+	m                     types.Mapper[K, *Value[V]]
+	hmu                   sync.Map
+	clearOnce             sync.Once
+	conv.ExtendGeneric[K]
 
-	onGet []func(K, V, bool) //读取数据事件
-	onSet []func(K, V)       //设置数据事件
-	onDel []func(K)          //删除数据事件
+	onGet []func(K, V, bool)
+	onSet []func(K, V)
+	onDel []func(K)
 
 	subscribe     *chans.Subscribe[K, V]
 	subscribeOnce sync.Once
 }
 
-// Exist 是否存在
 func (this *Generic[K, V]) Exist(key K) bool {
 	_, has := this.Get(key)
 	return has
 }
 
-// Has 是否存在
 func (this *Generic[K, V]) Has(key K) bool {
 	_, has := this.Get(key)
 	return has
 }
 
-// Get 获取数据
 func (this *Generic[K, V]) Get(key K) (V, bool) {
 	val, has := this.m.Get(key)
 	if has {
@@ -75,22 +68,18 @@ func (this *Generic[K, V]) _onGet(key K, value V, exist bool) {
 	}
 }
 
-// MustGet 获取数据,不管是否存在
 func (this *Generic[K, V]) MustGet(key K) V {
 	value, _ := this.Get(key)
 	return value
 }
 
-// GetVar 实现conv.Extend的接口
 func (this *Generic[K, V]) GetVar(key K) *conv.Var {
 	val, _ := this.Get(key)
 	return conv.New(val)
 }
 
-// Set 设置数据,可选有效期
 func (this *Generic[K, V]) Set(key K, value V, expiration ...time.Duration) {
 	this.m.Set(key, NewValue[V](value, expiration...))
-	//设置数据事件
 	for _, f := range this.onSet {
 		if f != nil {
 			f(key, value)
@@ -98,7 +87,6 @@ func (this *Generic[K, V]) Set(key K, value V, expiration ...time.Duration) {
 	}
 }
 
-// SetExpiration 设置有效期
 func (this *Generic[K, V]) SetExpiration(key K, expiration time.Duration) bool {
 	val, has := this.m.Get(key)
 	if has {
@@ -107,11 +95,9 @@ func (this *Generic[K, V]) SetExpiration(key K, expiration time.Duration) bool {
 	return has
 }
 
-// Del 删除键
 func (this *Generic[K, V]) Del(key K) {
 	this.m.Del(key)
 	this.hmu.Delete(key)
-	//删除事件
 	for _, f := range this.onDel {
 		if f != nil {
 			f(key)
@@ -119,7 +105,6 @@ func (this *Generic[K, V]) Del(key K) {
 	}
 }
 
-// GetAndDel 获取数据,并删除数据
 func (this *Generic[K, V]) GetAndDel(key K) (V, bool) {
 	value, has := this.Get(key)
 	if !has {
@@ -129,14 +114,12 @@ func (this *Generic[K, V]) GetAndDel(key K) (V, bool) {
 	return value, has
 }
 
-// GetAndSet 获取老数据,并设置新数据
 func (this *Generic[K, V]) GetAndSet(key K, value V, expiration ...time.Duration) (V, bool) {
 	val, has := this.Get(key)
 	this.Set(key, value, expiration...)
 	return val, has
 }
 
-// GetOrSet 尝试获取数据,存在则返回数据,不存在的话存储传入的值,并返回出去,一般使用GetOrSetByHandler
 func (this *Generic[K, V]) GetOrSet(key K, value V, expiration ...time.Duration) (V, bool) {
 	val, has := this.Get(key)
 	if !has {
@@ -146,11 +129,6 @@ func (this *Generic[K, V]) GetOrSet(key K, value V, expiration ...time.Duration)
 	return val, has
 }
 
-// GetOrSetByHandler
-// 尝试获取数据,存在则直接返回数据,
-// 不存在的话调用函数,生成数据,储存并返回最新数据
-// 执行函数时,增加了锁,避免并发,瞬时大量请求
-// check-lock-check
 func (this *Generic[K, V]) GetOrSetByHandler(key K, handler func() (V, error), expiration ...time.Duration) (V, error) {
 	val, has := this.Get(key)
 	if !has && handler != nil {
@@ -172,11 +150,6 @@ func (this *Generic[K, V]) GetOrSetByHandler(key K, handler func() (V, error), e
 	return val, nil
 }
 
-// GetOrSetByHandler2 无错误
-// 尝试获取数据,存在则直接返回数据,
-// 不存在的话调用函数,生成数据,储存并返回最新数据
-// 执行函数时,增加了锁,避免并发,瞬时大量请求
-// check-lock-check
 func (this *Generic[K, V]) GetOrSetByHandler2(key K, handler func() V, expiration ...time.Duration) V {
 	val, has := this.Get(key)
 	if !has && handler != nil {
@@ -194,7 +167,6 @@ func (this *Generic[K, V]) GetOrSetByHandler2(key K, handler func() V, expiratio
 	return val
 }
 
-// Range 遍历数据,返回false结束遍历
 func (this *Generic[K, V]) Range(fn func(key K, value V) bool) {
 	this.m.Range(func(key K, value *Value[V]) bool {
 		v, _ := value.Val()
@@ -202,7 +174,6 @@ func (this *Generic[K, V]) Range(fn func(key K, value V) bool) {
 	})
 }
 
-// Map 复制数据到map[any]any
 func (this *Generic[K, V]) Map() map[K]V {
 	m := map[K]V{}
 	this.Range(func(key K, value V) bool {
@@ -212,7 +183,6 @@ func (this *Generic[K, V]) Map() map[K]V {
 	return m
 }
 
-// GMap 复制数据到map[string]any
 func (this *Generic[K, V]) GMap() map[string]any {
 	m := map[string]any{}
 	this.Range(func(key K, value V) bool {
@@ -222,7 +192,6 @@ func (this *Generic[K, V]) GMap() map[string]any {
 	return m
 }
 
-// Clone 复制数据 todo
 func (this *Generic[K, V]) Clone() *Generic[K, V] {
 	m := NewGeneric[K, V]()
 	this.m.Range(func(key K, value *Value[V]) bool {
@@ -232,7 +201,6 @@ func (this *Generic[K, V]) Clone() *Generic[K, V] {
 	return m
 }
 
-// Clear 清除过期数据
 func (this *Generic[K, V]) Clear() {
 	this.m.Range(func(key K, value *Value[V]) bool {
 		if !value.Valid() {
@@ -242,7 +210,6 @@ func (this *Generic[K, V]) Clear() {
 	})
 }
 
-// RunClear 定时清理过期数据
 func (this *Generic[K, V]) RunClear(interval time.Duration) *Generic[K, V] {
 	this.clearOnce.Do(func() {
 		go func() {
@@ -255,11 +222,6 @@ func (this *Generic[K, V]) RunClear(interval time.Duration) *Generic[K, V] {
 	return this
 }
 
-/*
-
-
-
- */
 
 func (this *Generic[K, V]) OnGet(f func(k K, v V, exist bool)) {
 	this.onGet = append(this.onGet, f)
@@ -273,12 +235,10 @@ func (this *Generic[K, V]) OnDel(f func(k K)) {
 	this.onDel = append(this.onDel, f)
 }
 
-// Chan 订阅特定key的数据
 func (this *Generic[K, V]) Chan(key K, cap ...int) *chans.Safe[V] {
 	return this.Subscribe(key, cap...)
 }
 
-// Subscribe 订阅指定key的数据
 func (this *Generic[K, V]) Subscribe(key K, cap ...int) *chans.Safe[V] {
 	this.subscribeOnce.Do(func() {
 		this.subscribe = chans.NewSubscribe[K, V]()

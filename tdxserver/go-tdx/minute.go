@@ -1,4 +1,3 @@
-// 通达信分钟线数据获取
 package tdxsource
 
 import (
@@ -8,14 +7,12 @@ import (
 	inx "github.com/stock-analysis/tdxlib"
 )
 
-// MinuteItem 分时数据点
 type MinuteItem struct {
 	Time   string  `json:"time"`
 	Price  float64 `json:"price"`
 	Volume int     `json:"volume"`
 }
 
-// GetMinute 获取分时数据，date 格式 YYYYMMDD，为空则取当天
 func GetMinute(code, date string) ([]MinuteItem, error) {
 	p, err := GetPool()
 	if err != nil {

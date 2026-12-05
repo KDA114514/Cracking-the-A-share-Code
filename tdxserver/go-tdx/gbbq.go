@@ -1,4 +1,3 @@
-// 通达信复权因子处理
 package tdxsource
 
 import (
@@ -7,7 +6,6 @@ import (
 	inx "github.com/stock-analysis/tdxlib"
 )
 
-// GbbqItem 股本变迁（除权除息）数据点
 type GbbqItem struct {
 	Code     string  `json:"code"`
 	Date     string  `json:"date"`
@@ -18,7 +16,6 @@ type GbbqItem struct {
 	C4       float64 `json:"c4"`
 }
 
-// GetGbbq 获取指定股票的股本变迁数据
 func GetGbbq(code string) ([]GbbqItem, error) {
 	p, err := GetPool()
 	if err != nil {
@@ -46,7 +43,6 @@ func GetGbbq(code string) ([]GbbqItem, error) {
 	return items, err
 }
 
-// GetGbbqAll 获取全量股本变迁数据（按股票代码分组）
 func GetGbbqAll() (map[string][]GbbqItem, error) {
 	p, err := GetPool()
 	if err != nil {

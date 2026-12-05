@@ -1,5 +1,3 @@
-// 通达信数据帧结构与编解码 — 帧头前缀（Prefix 0x0C / PrefixResp 0xB1CB7400）、
-// Message 接口与 Frame 封包/解包，含 zlib 压缩处理。
 package protocol
 
 import (
@@ -13,10 +11,8 @@ import (
 )
 
 const (
-	// Prefix 固定帧头
 	Prefix = 0x0C
 
-	// PrefixResp 响应帧头
 	PrefixResp = 0xB1CB7400
 )
 
@@ -24,37 +20,14 @@ type Message interface {
 	Bytes() types.Bytes
 }
 
-/*
-Frame 数据帧
-0c 02189300 01 0300 0300 0d00 01
-0c 00000000 00 0200 0200 1500
-0c 01000000 01 0300 0300 0d00 01
-0c 01000000 01 0300 0300 0d00 01
-0c 02000000 01 1a00 1a00 3e05 050000000000000002000030303030303101363030303038
-
-0c0100000001030003000d0001
-*/
 type Frame struct {
-	MsgID   uint32  //消息ID
-	Control Control //控制码,这个还不知道怎么定义
-	Type    uint16  //请求类型,如建立连接，请求分时数据等
-	Data    []byte  //数据
-	Prefix  byte    //帧头前缀,0(默认)=标准行情0x0C,扩展行情(TdxExHq)需置0x01
+	MsgID   uint32
+	Control Control
+	Type    uint16
+	Data    []byte
+	Prefix  byte
 }
 
-/*
-Bytes
-
-0c00000000011c001c002d0500003030303030310900010000000a0000000000000000000000
-
-Prefix: 0c
-MsgID: 0208d301
-Control: 01
-Length: 1c00
-Length: 1c00
-Type: 2d05
-000030303030303104000100a401a40100000000000000000000
-*/
 func (f *Frame) Bytes() types.Bytes {
 	length := uint16(len(f.Data) + 2)
 	data := make([]byte, 12+len(f.Data))
@@ -72,21 +45,16 @@ func (f *Frame) Bytes() types.Bytes {
 }
 
 type Response struct {
-	Prefix    uint32 //未知,猜测是帧头
-	Control   uint8  //响应的控制码,目前发现0c是错误,1c是成功,猜测左数右第4位代表是否成功
-	MsgID     uint32 //消息ID
-	Unknown   uint8  //未知,猜测是响应的控制码
-	Type      uint16 //响应类型,对应请求类型,如建立连接，请求分时数据等
-	ZipLength uint16 //数据长度
-	Length    uint16 //未压缩长度
-	Data      []byte //数据域
+	Prefix    uint32
+	Control   uint8
+	MsgID     uint32
+	Unknown   uint8
+	Type      uint16
+	ZipLength uint16
+	Length    uint16
+	Data      []byte
 }
 
-/*
-Decode
-帧头		|控制码  	|消息ID    	|控制码   	|数据类型   	|未解压长度  	|解压长度   	|数据域
-b1cb7400 	|1c   	|00000000 	|00      	|0d00       |5100      		|bd00     	|789c6378c1cecb252ace6066c5b4898987b9050ed1f90cc5b74c18a5bc18c1b43490fecff09c81819191f13fc3c9f3bb169f5e7dfefeb5ef57f7199a305009308208e5b32bb6bcbf70148712002d7f1e13
-*/
 func Decode(bs []byte) (*Response, error) {
 	if len(bs) < 16 {
 		return nil, errors.New("数据长度不足")
@@ -102,16 +70,11 @@ func Decode(bs []byte) (*Response, error) {
 		Data:      bs[16:],
 	}
 
-	// 注：Control&0x10 的「请求失败」校验自本库引入时（1c3ed62，2026-06-10「v7.15m Go 后端重大重构 +
-	// TDX 本地库切换」）就已是注释状态，历史上从未启用过（git log -S 全仓只命中该次及同批提交）。
-	// 推测移植时发现部分服务器不置该位、断言会让正常请求全部失败，故就地关掉。此处保留说明而不恢复校验。
-	// 原代码：if resp.Control&0x10 != 0x10 { return nil, fmt.Errorf("请求失败,请检查参数") }
 
 	if int(resp.ZipLength) != len(bs[16:]) {
 		return nil, fmt.Errorf("压缩数据长度不匹配,预期%d,得到%d", resp.ZipLength+16, len(bs))
 	}
 
-	//进行数据解压
 	if resp.ZipLength != resp.Length {
 		r, err := zlib.NewReader(bytes.NewReader(resp.Data))
 		if err != nil {
@@ -131,14 +94,12 @@ func Decode(bs []byte) (*Response, error) {
 	return resp, nil
 }
 
-// ReadFrom 这里的r推荐传入*bufio.Reader
 func ReadFrom(r io.Reader) (result []byte, err error) {
 
 	prefix := make([]byte, 4)
 	for {
 		result = []byte(nil)
 
-		//读取帧头
 		_, err := io.ReadFull(r, prefix)
 		if err != nil {
 			return nil, err
@@ -148,7 +109,6 @@ func ReadFrom(r io.Reader) (result []byte, err error) {
 		}
 		result = append(result, prefix...)
 
-		//读取12字节
 		buf := make([]byte, 12)
 		_, err = io.ReadFull(r, buf)
 		if err != nil {
@@ -156,7 +116,6 @@ func ReadFrom(r io.Reader) (result []byte, err error) {
 		}
 		result = append(result, buf...)
 
-		//获取后续字节长度
 		length := uint16(result[13])<<8 + uint16(result[12])
 		buf = make([]byte, length)
 		_, err = io.ReadFull(r, buf)
