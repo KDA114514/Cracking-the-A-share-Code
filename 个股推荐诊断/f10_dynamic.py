@@ -481,8 +481,7 @@ def build_dynamic_kb(code, name, industry, meta=None):
     if pe is not None and pe <= 0:
         risks.append('当前亏损，估值无法用 PE 衡量，风险收益比依赖题材催化')
     if not risks:
-        risks.append('暂未从公开财务指标识别到明显财务风险，但仍需结合公告 / 减持 / 订单进一步验证')
-    risks.append('动态抓取口径可能与该股实际业务结构存在偏差，关键结论请以公告 / 年报为准')
+        risks.append('暂未从公开财务指标识别到明显财务风险')
 
     sources = [
         '东方财富 F10：公司资料 / 主营构成 / 核心题材 / 财务主指标 / 十大股东（联网动态抓取，时点 %s）' % _today(),

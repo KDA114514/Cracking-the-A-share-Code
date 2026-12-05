@@ -7,16 +7,11 @@ from f10_dynamic import build_dynamic_kb, LEADER_MAP
 import tdx_bridge
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-STATIC = os.path.join(BASE, 'static')
 POOL = os.path.join(BASE, '推荐池.json')
 ROOT = os.path.dirname(BASE)
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       'Referer': 'https://quote.eastmoney.com/'}
-
-DISCLAIMER = ('免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。'
-              '市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，'
-              '必要时咨询持牌专业机构。过往表现不预示未来收益。')
 
 
 def http_get(url, headers=None, decode='utf-8', timeout=9):
@@ -441,7 +436,7 @@ def build_market_env(market, q=None):
         else:
             style = '大小盘分化不明显（按上述指数涨跌幅排序）'
     else:
-        style = '风格分化以指数涨跌幅为准'
+        style = '指数数据缺失，风格分化未判定'
     return (date_label, style, note)
 
 
@@ -651,25 +646,23 @@ def fallback_kb(code, name, industry, prof):
     return {
         'name': name or code,
         'tag': tag + '（行业口径推演，暂无个股级档案）',
-        'one_liner': f"由于本地档案库尚未收录 {name or code} 的个股级资料，"
-                     f"以下判断按「{industry}」的行业共性推演，"
-                     f"不代入该公司的客户绑定、股东结构与订单细节；请以公司公告与研报为准。",
+        'one_liner': f"本地档案库尚未收录 {name or code} 的个股级资料，"
+                     f"以下按「{industry}」的行业共性推演。",
         'chain': f"{industry} · {prof['position']}。{prof['feature']}。",
         'profit': f"利润空间{prof['profit']}、稳定性{prof['stability']}。",
         'imagination': f"想象力{prof['imagination']}。",
         'rigid': rigid,
-        'anchor': '未获取该公司的客户集中度、大股东与锚定龙头信息，不做推断。',
-        'driver': [f"行业层面：{prof['feature']}", '个股层面：需以公司订单/公告/财报验证'],
-        'bright': '无法判断（缺少个股级资料）。',
+        'anchor': '未获取客户集中度、大股东与锚定龙头信息。',
+        'driver': [f"行业层面：{prof['feature']}"],
+        'bright': '缺少个股级资料。',
         'elasticity': f"按行业口径：{prof['feature']}。",
         'index_link': f"跟随 {industry} 所属板块 beta。",
-        'capital': '未获取该股资金结构，不做推断。',
-        'peer': '未获取板块内可比公司与锚定龙头，不做推断。',
-        'position': '见下方实时行情快照（若未获取则以行情终端为准）。',
+        'capital': '未获取资金结构。',
+        'peer': '未获取板块内可比公司与锚定龙头。',
+        'position': '',
         'strategy': '行业口径下的通用基调：右侧信号确认前控制仓位，'
                     '逻辑明牌型宜波段低吸、题材弹性型宜严格止损，不以单日涨跌定方向。',
-        'risk': ['个股级资料缺失，本诊断不含客户/股东/订单层面的风险识别',
-                 '行业口径可能与该个股实际业务结构不符'],
+        'risk': ['行业口径推演，与该股实际业务结构可能存在偏差'],
         'sources': [f"行业产业链知识库 SECTOR_KB（口径截至 {ASOF}）",
                     '实时行情：新浪财经 / 东方财富 / 腾讯行情（见数据时点）'],
     }, False
@@ -908,7 +901,7 @@ def build_diagnosis(text):
 def _q_snapshot(q, meta):
     if not q:
         return ('实时行情未获取（可能非交易时段或接口限流），'
-                '以下价格相关的短线判断请务必以行情终端为准；档案与逻辑部分不受影响。')
+                '档案与逻辑部分不受影响。')
     return (f"现价 {q['price']:.2f} 元（{q['chg']:+.2f} / {q['chg_pct']:+.2f}%），"
             f"昨收 {q['prev_close']:.2f}、今开 {q['open']:.2f}，"
             f"最高/最低 {q['high']:.2f}/{q['low']:.2f}，成交额 {fmt_yi(q['amount'])}，"
@@ -930,7 +923,7 @@ def _mainline_hint(industry, name, hot=None, cold=None):
     if industry and industry not in ('未获取', '—'):
         return (f"{name} 所属「{industry}」不在今日领涨/领跌前列，"
                 f"跟随大盘与板块自身节奏，缺少板块级合力。")
-    return f"{name} 所属行业未获取，主线定位以板块资金流为准。"
+    return f"{name} 所属行业未获取。"
 
 
 def _sector_note(hot, cold, src=''):
@@ -982,8 +975,8 @@ def _part3(kb, q, meta, deep):
     L = []
     chg = q['chg_pct'] if q else None
     if chg is None:
-        pos = '无法判定（实时行情未获取）'
-        pos_note = '请以行情终端确认位置后再套用下方情景。'
+        pos = '实时行情未获取'
+        pos_note = ''
     elif chg >= 6:
         pos = '强势启动 / 接近高位加速'
         pos_note = '远离 5 日线且放量，追高赔率变差，重点是次日承接。'
@@ -1014,7 +1007,6 @@ def _part3(kb, q, meta, deep):
     L.append("【分仓】试错 10-20% → 确认 +20-30% → 加仓 +20-30%；重仓 >70% 仅「极强势 + 大盘支持」同时成立才考虑。")
     L.append("【失效】" + "".join(f"（{i+1}）{r}；" for i, r in enumerate(kb.get('risk', [])[:3])) +
              "或板块资金持续净流出、锚定龙头负反馈。任一触发按走弱破位处理。")
-    L.append(DISCLAIMER)
     return L
 
 
@@ -1052,12 +1044,7 @@ class Handler(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         path = u.path
         qs = urllib.parse.parse_qs(u.query)
-        if path in ('/', '/index.html'):
-            self._serve_file(os.path.join(STATIC, 'index.html'), 'text/html; charset=utf-8')
-        elif path.startswith('/static/'):
-            fp = os.path.join(BASE, path.lstrip('/').replace('/', os.sep))
-            self._serve_file(fp, 'text/css' if fp.endswith('.css') else 'application/javascript')
-        elif path == '/api/recommend':
+        if path == '/api/recommend':
             self._send(self._recommend())
         elif path == '/api/suggest':
             kw = (qs.get('q', [''])[0]).strip()

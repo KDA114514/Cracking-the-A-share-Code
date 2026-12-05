@@ -74,7 +74,7 @@ export function marketEnvironment(
     + (phase === '盘中实时' || phase === '午间休市' ? '（当日累计）' : '')
   note += '（' + phase + '）'
   const a = ownIndex(market, '沪深300')?.chg_pct, b = ownIndex(market, '中证500')?.chg_pct, c = ownIndex(market, '中证1000')?.chg_pct
-  let style = '风格分化以指数涨跌幅为准'
+  let style = '指数数据缺失，风格分化未判定'
   if (a != null && b != null && c != null) {
     style = c > b && b > a ? '小盘强于大盘（中证1000 > 中证500 > 沪深300），小盘/题材相对活跃'
       : a > b && b > c ? '大盘权重相对抗跌（沪深300 > 中证500 > 中证1000），小盘成长承压'

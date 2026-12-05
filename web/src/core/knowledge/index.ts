@@ -3,7 +3,7 @@ import { LEADER_MAP, SECTOR_KB } from './sector-kb'
 import { NAME_MAP } from './name-map'
 import { ASOF, MARKET_CONTEXT, STOCK_KB } from './stock-kb'
 
-export { ASOF, DISCLAIMER, MARKET_CONTEXT, STOCK_KB } from './stock-kb'
+export { ASOF, MARKET_CONTEXT, STOCK_KB } from './stock-kb'
 export { HK_NAME_MAP, NAME_MAP } from './name-map'
 export { LEADER_MAP, SECTOR_KB } from './sector-kb'
 

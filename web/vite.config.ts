@@ -10,5 +10,9 @@ export default defineConfig({
       '/api': { target: 'http://127.0.0.1:8765', changeOrigin: true },
       '/report': { target: 'http://127.0.0.1:8765', changeOrigin: true },
     },
+    watch: { ignored: ['**/src-tauri/**'] },
+  },
+  optimizeDeps: {
+    entries: ['index.html', 'src/**/*.{ts,tsx}'],
   },
 });
