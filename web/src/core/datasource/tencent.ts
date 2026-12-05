@@ -16,9 +16,15 @@ export class Tencent {
   constructor(private readonly http: HttpClient) {}
 
   private async fields(symbol: string): Promise<string[]> {
-    return quotedFields(await this.http.text('http://qt.gtimg.cn/q=' + symbol, {
-      referer: 'https://gu.qq.com/', encoding: 'gbk',
-    }), '~')
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const f = quotedFields(await this.http.text('http://qt.gtimg.cn/q=' + symbol, {
+          referer: 'https://gu.qq.com/', encoding: 'gbk',
+        }), '~')
+        if (f.length >= 35 && f[1]) return f
+      } catch {}
+    }
+    return []
   }
 
   async hkStock(code: string): Promise<HongKongQuote | null> {

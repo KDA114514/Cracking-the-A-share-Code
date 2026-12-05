@@ -173,11 +173,8 @@ export async function diagnose(input: string | DiagnoseInput, deps: DiagnosisDep
     if (!q || (q.price || 0) <= 0) q = await deps.eastmoney.quote(code)
     e = await deps.eastmoney.stock(code)
     t = await deps.tencent.stock(code)
-    industry = e.industry || ''
-    if (!industry) {
-      const industryF10 = await deps.f10.industry(code)
-      industry = industryF10.industry3 || industryF10.industry_short || '（未获取）'
-    }
+    const industryF10 = await deps.f10.industry(code)
+    industry = industryF10.industry3 || e.industry || industryF10.industry_short || '（未获取）'
   }
 
   const local = STOCK_KB[code]
@@ -188,7 +185,7 @@ export async function diagnose(input: string | DiagnoseInput, deps: DiagnosisDep
   const name = trim(rawName.replace(/[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$/, '')) || rawName
   const total_mv = (e.total_mv || t.total_mv) ?? null
   const float_mv = (e.float_mv || t.float_mv) ?? null
-  const pe = e.pe ?? t.pe ?? null, pb = e.pb ?? t.pb ?? null
+  const pe = t.pe ?? e.pe ?? null, pb = t.pb ?? e.pb ?? null
   let turnover = t.turnover ?? null
   if (turnover === null && float_mv && q) turnover = (quoteAmount(q) || 0) / float_mv * 100
   let amp = t.amp ?? null

@@ -40,17 +40,6 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
         return raw.decode(decode, 'ignore')
 
 
-TDX_BASE = 'http://127.0.0.1:8770'
-
-
-def tdx_get(path, timeout=6):
-    try:
-        with urllib.request.urlopen(TDX_BASE + path, timeout=timeout) as r:
-            return json.loads(r.read().decode('utf-8', 'ignore'))
-    except Exception:
-        return None
-
-
 # ---------------- 名称 / 代码解析 ----------------
 
 def market_of(code):
@@ -90,11 +79,37 @@ def is_stock_code(c):
     return c[:3] in _STOCK_PREFIX3 or c[:2] in _STOCK_PREFIX2
 
 
-def em_suggest_multi(keyword, count=20):
-    """东方财富搜索联想：返回候选列表 [{name,code,market,classify}]。
+def hk_code(code):
+    c = (code or '').strip()
+    return '0' * max(0, 5 - len(c)) + c
 
-    只收 A 股（6 位）；港股已下线（2026-12-05 用户要求），期货/美股 OTC/ADR 等噪音一律过滤。
-    """
+
+def sina_suggest(keyword):
+    try:
+        txt = http_get('https://suggest3.sinajs.cn/suggest/type=11,31&key='
+                       + urllib.parse.quote(keyword),
+                       {'Referer': 'https://finance.sina.com.cn/'}, 'gbk')
+        data = re.search(r'suggestvalue\s*=\s*"([^"]*)"', txt)
+        data = data.group(1) if data else ''
+        out = []
+        for row in data.split(';'):
+            f = row.split(',')
+            if len(f) < 5:
+                continue
+            name = (f[4] or f[0] or '').strip()
+            if not name:
+                continue
+            raw = re.sub(r'^(sh|sz|bj|hk)', '', (f[2] or f[3] or ''), flags=re.I)
+            if f[1] == '11' and valid_code(raw):
+                out.append({'name': name, 'code': raw, 'market': 'a', 'classify': '11'})
+            elif f[1] == '31' and re.fullmatch(r'\d{1,5}', raw):
+                out.append({'name': name, 'code': hk_code(raw), 'market': 'hk', 'classify': '31'})
+        return out
+    except Exception:
+        return []
+
+
+def em_suggest_multi(keyword, count=20):
     try:
         url = ('https://searchapi.eastmoney.com/api/suggest/get?input='
                + urllib.parse.quote(keyword)
@@ -120,9 +135,11 @@ def em_suggest_multi(keyword, count=20):
                 continue
             seen.add(key)
             out.append({'name': name, 'code': key[1], 'market': key[0], 'classify': cls})
-        return out
+        if out:
+            return out
     except Exception:
-        return []
+        pass
+    return sina_suggest(keyword)
 
 
 def em_suggest(keyword):
@@ -147,7 +164,8 @@ def suggest_candidates(text, limit=10):
     t = (text or '').strip()
     if not t:
         return []
-    key = re.sub(r'[\s\*（(].*$', '', t).strip()
+    key = re.sub(r'[\s*（(].*$', '',
+                     re.sub(r'^[\s]*(?:\*?ST|XD|XR|DR)?[\s]*', '', t, flags=re.I)).strip()
     key_cn = cn_only(key)
     out = []
     seen = set()
@@ -171,21 +189,20 @@ def suggest_candidates(text, limit=10):
             n_cn = cn_only(n)
             if n_cn and (n_cn == key_cn or (len(key_cn) >= 2 and key_cn in n_cn)):
                 add(n, c, 'a', '本地名称库', n == t)
-    # 在线联想
+    hk_match = re.fullmatch(r'(?:hk[.\s]*)?(\d{1,5})', t, re.I)
+    hk_query_code = hk_code(hk_match.group(1)) if hk_match else None
+    for name, code in HK_NAME_MAP.items():
+        name_cn = cn_only(name)
+        if name == t or code == hk_query_code or (len(key_cn) >= 2 and key_cn in name_cn):
+            add(name, code, 'hk', '港股名称库', name == t or code == hk_query_code)
     for it in em_suggest_multi(t):
-        add(it['name'], it['code'], it['market'], '东方财富在线联想', False)
+        add(it['name'], it['code'], it['market'], '在线联想', False)
     # 精确优先
     out.sort(key=lambda x: 0 if x['exact'] else 1)
     return out[:limit]
 
 
-def hk_code(code):
-    c = (code or '').strip()
-    return '0' * max(0, 5 - len(c)) + c
-
-
 def em_hk_stock(code, tries=2):
-    """东财港股估值；push2 不可用时返回空，由调用方回退名称库行业。"""
     for _ in range(tries):
         try:
             c = hk_code(code)
@@ -226,7 +243,6 @@ def hk_industry_of(name):
 
 
 def hk_stock(code):
-    """腾讯港股行情；通达信代码表不含港股，港股固定走公网接口。"""
     try:
         c = hk_code(code)
         txt = http_get(f'http://qt.gtimg.cn/q=hk{c}', {'Referer': 'https://gu.qq.com/'}, 'gbk')
@@ -260,15 +276,12 @@ def hk_stock(code):
 
 
 def resolve_code(text):
-    """返回 (code, matched_name, source, market)；market 为 'a' 或 'hk'；无法解析返回 None"""
     t = (text or '').strip()
     if not t:
         return None
     m_hk = re.fullmatch(r'(?:hk[.\s]*)?(\d{1,5})', t, re.I)
     if m_hk:
         return (hk_code(m_hk.group(1)), '', '港股代码直输', 'hk')
-    # 纯数字但不是 6 位且不是港股写法 → 无法识别，
-    # 否则会落到东财联想里被误配成 100700 之类的基金代码。
     if re.fullmatch(r'\d+', t) and len(t) != 6:
         return None
     # A股 6 位个股代码（1/2/5 开头是基金/债券/ETF，不支持）
@@ -279,7 +292,8 @@ def resolve_code(text):
     if m:
         return (m.group(1), t, '文本内代码解析', 'a')
     # 本地 A 股名称库（精确 + 汉字模糊：查询 ⊆ 名称）
-    key = re.sub(r'[\s\*（(].*$', '', t).strip()
+    key = re.sub(r'[\s*（(].*$', '',
+                     re.sub(r'^[\s]*(?:\*?ST|XD|XR|DR)?[\s]*', '', t, flags=re.I)).strip()
     if t in NAME_MAP and is_stock_code(NAME_MAP[t]):
         return (NAME_MAP[t], t, '本地名称库', 'a')
     key_cn = cn_only(key)
@@ -311,25 +325,25 @@ def resolve_code(text):
 
 # ---------------- 数据源（全部容错） ----------------
 
+def tdx_quote(code, b=None):
+    b = b if b is not None else (tdx_bridge.stock(code) or {})
+    price = float(b.get('price') or 0)
+    prev = float(b.get('prev_close') or 0)
+    if not (price > 0 and prev > 0):
+        return None
+    chg = price - prev
+    return {'name': b.get('name') or '', 'code': code,
+            'price': price, 'prev_close': prev,
+            'open': float(b.get('open') or price),
+            'high': float(b.get('high') or price),
+            'low': float(b.get('low') or price),
+            'volume': float(b.get('volume') or 0),
+            'amount': float(b.get('amount') or 0),
+            'chg': chg, 'chg_pct': chg / prev * 100,
+            'date': b.get('date') or '', 'time': b.get('time') or ''}
+
+
 def sina_stock(code):
-    d = tdx_get('/quote?codes=' + code)
-    if d and d.get('ok') and d.get('data'):
-        q = d['data'][0]
-        price = q.get('close') or 0.0
-        prev = q.get('last_close') or 0.0
-        chg = price - prev
-        chg_pct = chg / prev * 100 if prev else 0.0
-        name = ''
-        sg = tdx_get('/suggest?q=' + code)
-        if sg and sg.get('ok'):
-            for it in sg.get('candidates') or []:
-                if it.get('code') == code:
-                    name = it.get('name') or ''
-                    break
-        return {'name': name, 'price': price, 'prev_close': prev, 'open': q.get('open') or 0.0,
-                'high': q.get('high') or 0.0, 'low': q.get('low') or 0.0,
-                'volume': float(q.get('volume') or 0), 'amount': float(q.get('amount') or 0),
-                'chg': chg, 'chg_pct': chg_pct, 'date': '', 'time': ''}
     try:
         txt = http_get(f"http://hq.sinajs.cn/list={market_of(code)}{code}",
                        {'Referer': 'https://finance.sina.com.cn'}, 'gbk')
@@ -373,27 +387,6 @@ def sina_indices(syms):
     休市时返回最近一个交易日的收盘快照；开市时返回最新盘中快照。
     """
     out = {}
-    d = tdx_get('/index?codes=' + ",".join(s[2:] for s in syms))
-    if d and d.get('ok') and d.get('data'):
-        names = {}
-        sg_all = tdx_get('/codes')
-        if sg_all and sg_all.get('ok'):
-            for it in sg_all.get('data') or []:
-                names[it.get('code')] = it.get('name')
-        for q in d['data']:
-            code = q.get('code') or ''
-            price = q.get('close') or 0.0
-            prev = q.get('last_close') or 0.0
-            chg = price - prev if prev else 0.0
-            nm = names.get(code) or code
-            out[nm] = {
-                'name': nm, 'price': price, 'chg': chg,
-                'chg_pct': (chg / prev * 100) if prev else 0.0,
-                'amount': float(q.get('amount') or 0),
-                'date': '', 'time': '',
-            }
-        if out:
-            return out
     try:
         txt = http_get("http://hq.sinajs.cn/list=" + ",".join(syms),
                        {'Referer': 'https://finance.sina.com.cn'}, 'gbk')
@@ -587,24 +580,6 @@ def _sector_hit(industry, rows):
 
 def em_stock(code, tries=3):
     out = {}
-    q = tdx_get('/quote?codes=' + code)
-    f = tdx_get('/finance?code=' + code)
-    if q and q.get('ok') and q.get('data') and f and f.get('ok') and f.get('data'):
-        quote = q['data'][0]
-        fin = f['data']
-        price = quote.get('close') or 0.0
-        total_shares = float(fin.get('总股本') or 0)
-        float_shares = float(fin.get('流通股本') or 0)
-        if price > 0 and total_shares > 0:
-            out['total_mv'] = total_shares * price
-            out['float_mv'] = float_shares * price
-        sg = tdx_get('/suggest?q=' + code)
-        if sg and sg.get('ok'):
-            for it in sg.get('candidates') or []:
-                if it.get('code') == code:
-                    out['name'] = it.get('name') or ''
-                    break
-
     for _ in range(tries):
         try:
             d = json.loads(http_get(
@@ -632,26 +607,6 @@ def em_stock(code, tries=3):
 
 def em_quote(code, tries=2):
     """东财个股行情（A股/科创板/北交所，UTF-8 JSON）。新浪缺价时兜底。"""
-    d = tdx_get('/quote?codes=' + code)
-    if d and d.get('ok') and d.get('data'):
-        q = d['data'][0]
-        price = q.get('close') or 0.0
-        prev = q.get('last_close') or 0.0
-        if price > 0 and prev > 0:
-            name = ''
-            sg = tdx_get('/suggest?q=' + code)
-            if sg and sg.get('ok'):
-                for it in sg.get('candidates') or []:
-                    if it.get('code') == code:
-                        name = it.get('name') or ''
-                        break
-            return {'name': name, 'code': code,
-                    'price': price, 'prev_close': prev,
-                    'open': q.get('open') or price,
-                    'high': q.get('high') or price,
-                    'low': q.get('low') or price,
-                    'volume': q.get('volume'), 'amount': q.get('amount'),
-                    'chg': price - prev, 'chg_pct': (price - prev) / prev * 100}
     for _ in range(tries):
         try:
             d = json.loads(http_get(
@@ -681,40 +636,39 @@ def em_quote(code, tries=2):
     return None
 
 
-def tencent_stock(code):
-    try:
-        txt = http_get(f"http://qt.gtimg.cn/q={market_of(code)}{code}",
-                       {'Referer': 'https://gu.qq.com/'}, 'gbk')
-        m = re.search(r'="([^"]*)"', txt)
-        if not m:
-            return {}
-        f = m.group(1).split('~')
-        if len(f) < 50:
-            return {}
+def tencent_stock(code, tries=3):
+    for attempt in range(tries):
+        try:
+            txt = http_get(f"http://qt.gtimg.cn/q={market_of(code)}{code}",
+                           {'Referer': 'https://gu.qq.com/'}, 'gbk')
+            m = re.search(r'="([^"]*)"', txt)
+            if not m:
+                continue
+            f = m.group(1).split('~')
+            if len(f) < 50:
+                continue
 
-        def fnum(i):
-            try:
-                return float(f[i])
-            except Exception:
-                return None
-        return {'pe': fnum(39), 'pb': fnum(46),
-                'float_mv': (fnum(44) * 1e8) if fnum(44) is not None else None,
-                'total_mv': (fnum(45) * 1e8) if fnum(45) is not None else None,
-                'turnover': fnum(38), 'amp': fnum(43), 'vol_ratio': fnum(49)}
-    except Exception:
-        return {}
+            def fnum(i):
+                try:
+                    return float(f[i])
+                except Exception:
+                    return None
+
+            return {'pe': fnum(39), 'pb': fnum(46),
+                    'float_mv': (fnum(44) * 1e8) if fnum(44) is not None else None,
+                    'total_mv': (fnum(45) * 1e8) if fnum(45) is not None else None,
+                    'turnover': fnum(38), 'amp': fnum(43), 'vol_ratio': fnum(49)}
+        except Exception:
+            if attempt + 1 < tries:
+                time.sleep(0.3)
+    return {}
 
 
 def f10_industry(code):
-    d = tdx_get('/f10?code=' + code + '&name=' + urllib.parse.quote('公司概况'))
-    if d and d.get('ok') and d.get('content'):
-        m = re.search(r'通达信研究行业│([^│]+)│', d['content'])
-        if m:
-            tdx_hy = m.group(1).strip()
-            short = tdx_hy.split('-')[-1].strip() if tdx_hy else ''
-            m2 = re.search(r'证监会行业│([^│]+)│', d['content'])
-            csrc = m2.group(1).strip() if m2 else ''
-            return {'industry3': tdx_hy, 'industry_short': short, 'csrc': csrc}
+    d = tdx_bridge.industry(code)
+    if d and d.get('industry_short'):
+        return {'industry3': d.get('industry3') or '', 'industry_short': d.get('industry_short') or '',
+                'csrc': d.get('csrc') or ''}
     try:
         pref = 'BJ' if code[0] in '489' else ('SH' if code[0] == '6' else 'SZ')
         d = json.loads(http_get(
@@ -819,8 +773,8 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
     pe = e.get('pe') if e.get('pe') else q.get('pe')
     pb = e.get('pb')
     turnover = e.get('turnover')
-    if q.get('amount') is not None:
-        q['amount'] = e.get('amount') or q.get('amount')
+    if q.get('amount') is None:
+        q['amount'] = e.get('amount')
     amp = ((q['high'] - q['low']) / q['prev_close'] * 100
            if q.get('prev_close') and q.get('high') and q.get('low') else None)
 
@@ -926,13 +880,12 @@ def build_diagnosis(text):
     if not t.get('pe'):
         tk = tencent_stock(code)
         t = {**tk, **{k: v for k, v in t.items() if v is not None}}
-    industry = e.get('industry') or tdx_mv.get('industry_short') or ''
-    if not industry:
-        f10 = f10_industry(code)
-        industry = f10.get('industry_short') or f10.get('industry3') or ''
+    f10 = f10_industry(code)
+    industry = (f10.get('industry3') or tdx_mv.get('industry3')
+                or e.get('industry') or f10.get('industry_short') or '')
+    if f10.get('industry3') or tdx_mv.get('industry3'):
+        e['board'] = ''
     if not q or (q.get('price') or 0) <= 0:
-        # 北交所老代码（430/83x/87x/88x）已迁移到 920 段：新浪能给出名称但价格为 0，
-        # 用名称重新解析到新代码再取一次行情。
         if is_stock_code(code):
             _sq = sina_stock(code)
             _nm = (_sq or {}).get('name') or ''
@@ -942,20 +895,23 @@ def build_diagnosis(text):
                     code = _r[0]
                     matched = _r[1] or matched
                     resolve_src = f'{resolve_src}（{_r[2]}）'
-                    q = sina_stock(code)
+                    b = tdx_bridge.stock(code) or {}
+                    q = tdx_quote(code, b)
+                    if not q or (q.get('price') or 0) <= 0:
+                        q = sina_stock(code)
                     if not q or (q.get('price') or 0) <= 0:
                         q = em_quote(code)
                     e = em_stock(code)
                     t = tencent_stock(code)
-                    b = tdx_bridge.stock(code) or {}
                     tdx_mv = b if (b.get('price') or 0) > 0 else {}
                     if not t.get('pe'):
                         tk = tencent_stock(code)
                         t = {**tk, **{k: v for k, v in t.items() if v is not None}}
-                    industry = e.get('industry') or tdx_mv.get('industry_short') or ''
-                    if not industry:
-                        f10 = f10_industry(code)
-                        industry = f10.get('industry3') or f10.get('industry_short') or ''
+                    f10 = f10_industry(code)
+                    industry = (f10.get('industry3') or tdx_mv.get('industry3')
+                                or e.get('industry') or f10.get('industry_short') or '')
+                    if f10.get('industry3') or tdx_mv.get('industry3'):
+                        e['board'] = ''
     if not q or (q.get('price') or 0) <= 0:
         return {'ok': False,
                 'msg': f'{code} 未查到有效行情。请确认是 A 股个股代码'
@@ -966,8 +922,8 @@ def build_diagnosis(text):
 
     total_mv = e.get('total_mv') or t.get('total_mv') or tdx_mv.get('total_mv')
     float_mv = e.get('float_mv') or t.get('float_mv') or tdx_mv.get('float_mv')
-    pe = e.get('pe') if e.get('pe') is not None else t.get('pe')
-    pb = e.get('pb') if e.get('pb') is not None else t.get('pb')
+    pe = t.get('pe') if t.get('pe') is not None else e.get('pe')
+    pb = t.get('pb') if t.get('pb') is not None else e.get('pb')
     turnover = t.get('turnover')
     if turnover is None and float_mv and q:
         turnover = (q.get('amount') or 0) / float_mv * 100
