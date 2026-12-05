@@ -1,5 +1,3 @@
-# crates.io 走国内镜像（rsproxy），官方源在本机只有 ~40 KB/s。
-# 只影响依赖下载地址，不改任何 crate 版本；换回官方源删掉本文件即可。
 [source.crates-io]
 replace-with = "rsproxy-sparse"
 

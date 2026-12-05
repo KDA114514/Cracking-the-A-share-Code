@@ -1,9 +1,3 @@
-/**
- * Fault-injection parity: the happy-path round in run.mjs can only reach branches the live
- * service happens to be in. These cases drive both sides into the failure paths the Python
- * source defines, using a temp copy of the repository root that has no reports, no pool,
- * and a deliberately broken pool file.
- */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -13,7 +7,6 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 const WEB_ROOT = resolve(HERE, '..', '..')
 const BUNDLE = resolve(WEB_ROOT, 'tmp-parity', 'core.mjs')
 
-/** A files-backed core over an in-memory map, so the missing/corrupt branches are reachable. */
 function memoryFiles(initial = {}) {
   const store = new Map(Object.entries(initial))
   return {
@@ -47,7 +40,6 @@ async function main() {
   const core = await import(pathToFileURL(BUNDLE).href)
   const results = []
 
-  // --- report() branches -----------------------------------------------------
   const empty = memoryFiles()
   const emptyCore = core.createCore({ transport, decode, gunzip, clock, files: empty, eastmoneySuggestToken: suggestToken() })
   for (const kind of ['close', 'policy', 'recommend']) {
@@ -59,7 +51,6 @@ async function main() {
   const emptyDirCore = core.createCore({ transport, decode, gunzip, clock, files: emptyDir, eastmoneySuggestToken: suggestToken() })
   results.push(expect('report/close empty directory', await emptyDirCore.report('close'), { ok: false, status: 404, msg: '报告尚未生成' }))
 
-  // Python picks max() by plain string sort, not by numeric date.
   const sorted = memoryFiles({
     '收盘报告/收盘简报-2026-12-03.html': '<p>older</p>',
     '收盘报告/收盘简报-2026-12-09.html': '<p>newer</p>',
@@ -70,7 +61,6 @@ async function main() {
   const picked = await sortedCore.report('close')
   results.push(expect('report/close picks lexicographic max', decode(picked.bytes, 'utf-8', 'strict'), '<p>newest</p>'))
 
-  // --- recommend() and pool() branches --------------------------------------
   results.push(expect('recommend missing pool', await emptyCore.recommend(), { ok: true, pool: null, msg: '推荐池尚未生成' }))
   results.push(expect('pool missing', await emptyCore.pool(), { ok: false, status: 404, msg: 'not found' }))
 
@@ -80,14 +70,12 @@ async function main() {
   results.push(expect('recommend corrupt json ok:false', brokenRec.ok, false))
   results.push(expect('recommend corrupt json prefix', String(brokenRec.msg).startsWith('推荐池读取失败：'), true))
 
-  // Python's json.load accepts BOM-less UTF-8 only; a BOM surfaces as a JSONDecodeError.
   const bom = memoryFiles({ '个股推荐诊断/推荐池.json': '\ufeff{"ok":true}' })
   const bomCore = core.createCore({ transport, decode, gunzip, clock, files: bom, eastmoneySuggestToken: suggestToken() })
   const bomRec = await bomCore.recommend()
   results.push(expect('recommend BOM ok:false', bomRec.ok, false))
   results.push(expect('recommend BOM says BOM', String(bomRec.msg).includes('UTF-8 BOM'), true))
 
-  // --- knowledge() branch ----------------------------------------------------
   const knowEmpty = await emptyCore.knowledge()
   results.push(expect('knowledge generated kind', knowEmpty.kind, 'generated'))
 
@@ -96,7 +84,6 @@ async function main() {
   const knowPicked = await knowFileCore.knowledge()
   results.push(expect('knowledge file kind', knowPicked.kind, 'file'))
 
-  // --- diagnostics input branches --------------------------------------------
   const diagEmpty = await emptyCore.diagnose('')
   results.push(expect('diagnose empty msg', diagEmpty, { ok: false, msg: '请输入股票名称或 6 位 A 股代码' }))
   const diagWs = await emptyCore.diagnose({ q: '   ', code: '600519' })
