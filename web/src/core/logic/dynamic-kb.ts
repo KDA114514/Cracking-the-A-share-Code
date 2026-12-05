@@ -64,7 +64,7 @@ function isKbEntry(value: unknown): value is StockKbEntry {
 export class DynamicKnowledge {
   constructor(
     private readonly f10: F10,
-    private readonly today: string,
+    private readonly today: () => string,
     private readonly decode: ByteDecoder,
     private readonly files?: CoreFiles,
   ) {}
@@ -74,7 +74,7 @@ export class DynamicKnowledge {
       const bytes = await this.files?.readBytes(CACHE_DIR + '/' + code + '.json')
       if (!bytes) return null
       const payload = object(parseJson(this.decode(bytes, 'utf-8', 'strict')))
-      return payload.date === this.today && isKbEntry(payload.kb) ? payload.kb : null
+      return payload.date === this.today() && isKbEntry(payload.kb) ? payload.kb : null
     } catch {
       return null
     }
@@ -84,7 +84,7 @@ export class DynamicKnowledge {
     try {
       if (!this.files?.writeBytes) return
       await this.files.makeDirectory?.(CACHE_DIR)
-      await this.files.writeBytes(CACHE_DIR + '/' + code + '.json', utf8Bytes(JSON.stringify({ date: this.today, kb })))
+      await this.files.writeBytes(CACHE_DIR + '/' + code + '.json', utf8Bytes(JSON.stringify({ date: this.today(), kb })))
     } catch {
     }
   }
@@ -198,7 +198,7 @@ export class DynamicKnowledge {
       rigid: contains(ind, ['银行', '公用', '电力', '食品', '医药', '高速']),
       anchor, driver, bright, elasticity, index_link: indexLink(mv), capital, peer, position,
       strategy: strategyOf(tag), risk, sources: [
-        '东方财富 F10：公司资料 / 主营构成 / 核心题材 / 财务主指标 / 十大股东（联网动态抓取，时点 ' + this.today + '）',
+        '东方财富 F10：公司资料 / 主营构成 / 核心题材 / 财务主指标 / 十大股东（联网动态抓取，时点 ' + this.today() + '）',
         '财务数据报告期：' + report + '（数据来源：东财 F10 主要财务指标接口）',
         '实时行情：新浪财经 / 东方财富 / 腾讯行情（见数据时点）',
       ],

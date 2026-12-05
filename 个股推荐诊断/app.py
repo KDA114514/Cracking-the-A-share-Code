@@ -124,13 +124,6 @@ def em_suggest_multi(keyword, count=20):
     return sina_suggest(keyword)
 
 
-def em_suggest(keyword):
-    for it in em_suggest_multi(keyword):
-        if it['market'] == 'a':
-            return it['code']
-    return None
-
-
 def cn_only(s):
     return re.sub(r'[^\u4e00-\u9fff]', '', s or '')
 

@@ -52,7 +52,7 @@ export function createCore(options: CoreOptions): StockMarketCore {
   const tencent = new Tencent(http)
   const f10 = new F10(http, options.tdxBase)
   const resolver = new Resolver(eastmoney, sina, options.sinaSuggestFallback)
-  const dynamic = new DynamicKnowledge(f10, localDate(clock.now()), decode, files)
+  const dynamic = new DynamicKnowledge(f10, () => localDate(clock.now()), decode, files)
   const diagnosis = { resolver, eastmoney, sina, tencent, f10, dynamic, clock }
 
   return {
