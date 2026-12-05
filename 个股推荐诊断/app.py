@@ -8,7 +8,7 @@
 
 双击「启动.bat」即可打开。
 """
-import json, os, re, time, datetime, urllib.request, urllib.parse
+import gzip, json, os, re, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP)
@@ -33,7 +33,10 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode(decode, 'ignore')
+        raw = r.read()
+        if r.headers.get('Content-Encoding', '').lower() == 'gzip':
+            raw = gzip.decompress(raw)
+        return raw.decode(decode, 'ignore')
 
 
 TDX_BASE = 'http://127.0.0.1:8770'
