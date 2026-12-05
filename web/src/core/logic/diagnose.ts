@@ -4,7 +4,7 @@ import { trim } from '../datasource/http'
 import { validCode } from '../datasource/security-id'
 import type { Sina } from '../datasource/sina'
 import type { Tencent, TencentMetrics } from '../datasource/tencent'
-import { ASOF, DISCLAIMER, MARKET_CONTEXT, STOCK_KB, sectorProfile } from '../knowledge'
+import { ASOF, MARKET_CONTEXT, STOCK_KB, sectorProfile } from '../knowledge'
 import type {
   CoreClock, DiagnoseInput, Diagnosis, DiagnosisMeta, DiagnosisSuccess, MarketEnvironment,
   Quote, SectorRanking, StockKbEntry,
@@ -20,24 +20,23 @@ function fallbackKnowledge(code: string, name: string, industry: string): StockK
   return {
     name: name || code,
     tag: tag + '（行业口径推演，暂无个股级档案）',
-    one_liner: '由于本地档案库尚未收录 ' + (name || code) + ' 的个股级资料，'
-      + '以下判断按「' + industry + '」的行业共性推演，'
-      + '不代入该公司的客户绑定、股东结构与订单细节；请以公司公告与研报为准。',
+    one_liner: '本地档案库尚未收录 ' + (name || code) + ' 的个股级资料，'
+      + '以下按「' + industry + '」的行业共性推演。',
     chain: industry + ' · ' + prof.position + '。' + prof.feature + '。',
     profit: '利润空间' + prof.profit + '、稳定性' + prof.stability + '。',
     imagination: '想象力' + prof.imagination + '。',
     rigid: prof.rigid,
-    anchor: '未获取该公司的客户集中度、大股东与锚定龙头信息，不做推断。',
-    driver: ['行业层面：' + prof.feature, '个股层面：需以公司订单/公告/财报验证'],
-    bright: '无法判断（缺少个股级资料）。',
+    anchor: '未获取客户集中度、大股东与锚定龙头信息。',
+    driver: ['行业层面：' + prof.feature],
+    bright: '缺少个股级资料。',
     elasticity: '按行业口径：' + prof.feature + '。',
     index_link: '跟随 ' + industry + ' 所属板块 beta。',
-    capital: '未获取该股资金结构，不做推断。',
-    peer: '未获取板块内可比公司与锚定龙头，不做推断。',
-    position: '见下方实时行情快照（若未获取则以行情终端为准）。',
+    capital: '未获取资金结构。',
+    peer: '未获取板块内可比公司与锚定龙头。',
+    position: '',
     strategy: '行业口径下的通用基调：右侧信号确认前控制仓位，'
       + '逻辑明牌型宜波段低吸、题材弹性型宜严格止损，不以单日涨跌定方向。',
-    risk: ['个股级资料缺失，本诊断不含客户/股东/订单层面的风险识别', '行业口径可能与该个股实际业务结构不符'],
+    risk: ['行业口径推演，与该股实际业务结构可能存在偏差'],
     sources: ['行业产业链知识库 SECTOR_KB（口径截至 ' + ASOF + '）', '实时行情：新浪财经 / 东方财富 / 腾讯行情（见数据时点）'],
   }
 }
@@ -47,8 +46,7 @@ function quoteAmount(q: Quote): number | null {
 }
 
 function snapshot(q: Quote | null, meta: DiagnosisMeta): string {
-  if (!q) return '实时行情未获取（可能非交易时段或接口限流），'
-    + '以下价格相关的短线判断请务必以行情终端为准；档案与逻辑部分不受影响。'
+  if (!q) return '实时行情未获取（可能非交易时段或接口限流），档案与逻辑部分不受影响。'
   const price = fixed(q.price, 2), change = fixed(q.chg_pct, 2, true), amount = fmtYi(quoteAmount(q))
   if (meta.turnover === null) return `现价 ${price} 元（${change}%），成交额 ${amount}`
   return `现价 ${price} 元（${fixed(q.chg, 2, true)} / ${change}%），`
@@ -64,7 +62,7 @@ function mainline(industry: string, name: string, sectors: SectorRanking): strin
   if (cold) return `${name} 所属「${cold[0]}」板块今日领跌（${fixed(cold[1], 2, true)}%），短线承压，需等资金回流。`
   if (industry && industry !== '未获取' && industry !== '—') return `${name} 所属「${industry}」不在今日领涨/领跌前列，`
     + '跟随大盘与板块自身节奏，缺少板块级合力。'
-  return `${name} 所属行业未获取，主线定位以板块资金流为准。`
+  return `${name} 所属行业未获取。`
 }
 
 function part1(kb: StockKbEntry, q: Quote | null, meta: DiagnosisMeta, env: MarketEnvironment): string[] {
@@ -100,7 +98,7 @@ function part2(kb: StockKbEntry, q: Quote | null, meta: DiagnosisMeta): string[]
 }
 
 function tradingPosition(chg: number | undefined): string {
-  if (chg === undefined) return '无法判定（实时行情未获取）。请以行情终端确认位置后再套用下方情景。'
+  if (chg === undefined) return '实时行情未获取。'
   if (chg >= 6) return '强势启动 / 接近高位加速。远离 5 日线且放量，追高赔率变差，重点是次日承接。'
   if (chg >= 2) return '偏强启动（趋势中继或右侧确认）。需确认放量突破与板块资金同步净流入。'
   if (chg > -2) return '震荡整固 / 方向未明。正常换手，不宜无信号加仓。'
@@ -121,7 +119,6 @@ function part3(kb: StockKbEntry, q: Quote | null, meta: DiagnosisMeta): string[]
       + '短线离场，等回踩 MA20/MA60 再评估；不补仓摊薄。',
     '【分仓】试错 10-20% → 确认 +20-30% → 加仓 +20-30%；重仓 >70% 仅「极强势 + 大盘支持」同时成立才考虑。',
     '【失效】' + numbered(kb.risk.slice(0, 3), '；') + '或板块资金持续净流出、锚定龙头负反馈。任一触发按走弱破位处理。',
-    DISCLAIMER,
   ]
 }
 

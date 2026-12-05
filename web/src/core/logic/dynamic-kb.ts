@@ -38,7 +38,7 @@ function strategyOf(tag: string): string {
 }
 
 function indexLink(mv: number | null): string {
-  if (mv === null) return '市值口径未获取，指数归属无法判断'
+  if (mv === null) return '市值口径未获取'
   if (mv >= 1000e8) return '沪深300 / 上证50 等大盘权重指数成分（市值口径）'
   if (mv >= 200e8) return '中证500 / 沪深300 交界，机构与量化均可能参与'
   if (mv >= 50e8) return '中证1000 / 中证500 等中小盘指数成分'
@@ -141,16 +141,16 @@ export class DynamicKnowledge {
 
     const anchor = holders.length
       ? '前十大股东中：' + holders.map(h => short(h.name, 12) + '（持股' + pct(h.ratio) + '）').join('、') + '。'
-      : '十大股东数据未获取，客户与股东绑定关系需以公司公告为准。'
+      : '十大股东数据未获取。'
 
     const driver: string[] = []
     if (topics.length) driver.push('题材驱动：' + topicText)
     if (f?.np_yoy != null || f?.rev_yoy != null) driver.push('业绩驱动：' + report + '营收同比' + revYoy + '、归母净利同比' + npYoy)
     if (b.review) driver.push('经营驱动：' + short(compact(b.review), 60))
-    if (!driver.length) driver.push('驱动信号未获取，需以公告 / 题材事件进一步验证')
+    if (!driver.length) driver.push('驱动信号未获取')
 
     const topRatio = first?.ratio || 0
-    const bright = !first ? '主营构成未获取，明牌度无法判断'
+    const bright = !first ? '主营构成未获取'
       : topRatio >= 0.5 ? '主营高度集中（第一大业务占比' + ratio(topRatio) + '），逻辑相对明牌'
         : topRatio >= 0.3 ? '主营较集中（第一大业务占比' + ratio(topRatio) + '），明牌度中等'
           : '主营分散，明牌度较低、想象与验证并存'
@@ -190,8 +190,7 @@ export class DynamicKnowledge {
       if (f.rev_yoy != null && f.rev_yoy > 0) risk.push('增收不增利（营收增长但净利下滑），盈利质量需关注')
     }
     if (pe !== null && pe <= 0) risk.push('当前亏损，估值无法用 PE 衡量，风险收益比依赖题材催化')
-    if (!risk.length) risk.push('暂未从公开财务指标识别到明显财务风险，但仍需结合公告 / 减持 / 订单进一步验证')
-    risk.push('动态抓取口径可能与该股实际业务结构存在偏差，关键结论请以公告 / 年报为准')
+    if (!risk.length) risk.push('暂未从公开财务指标识别到明显财务风险')
 
     const kb: StockKbEntry = {
       name: name || s.org_name || code, tag: tag + '（联网动态画像）', one_liner, chain, profit, imagination,

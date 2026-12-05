@@ -59,7 +59,6 @@ export interface RecommendationPool extends JsonObject {
   categories?: RecommendationCategories | null;
   removed?: RemovedStock[] | null;
   sources?: string[];
-  disclaimer?: string;
 }
 
 export type RecommendResponse = { ok: true; pool: JsonValue; msg?: string } | ApiFailure;
