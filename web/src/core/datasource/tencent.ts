@@ -38,12 +38,16 @@ export class Tencent {
       const high = f[33] ? requireFloat(f[33]) : 0
       const low = f[34] ? requireFloat(f[34]) : 0
       const chg = price - prev_close
+      const stamp = (f[30] ?? '').trim().replace(/\//g, '-')
+      const gap = stamp.indexOf(' ')
+      const date = gap > 0 ? stamp.slice(0, gap) : ''
+      const time = gap > 0 ? stamp.slice(gap + 1) : ''
       return {
         name: f[1], code: c, market: 'hk', price, prev_close,
         open: f[5] ? requireFloat(f[5]) : price,
         high: high > 0 ? high : price, low: low > 0 ? low : price,
         volume: f[6] ? requireFloat(f[6]) : null,
-        amount: null, date: '', time: '', chg, chg_pct: chg / prev_close * 100,
+        amount: null, date, time, chg, chg_pct: chg / prev_close * 100,
         pe: f[39] ? requireFloat(f[39]) || null : null,
         total_mv: f[45] ? requireFloat(f[45]) * 1e8 || null : null,
       }
