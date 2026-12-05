@@ -11,34 +11,32 @@ export class Sina {
   constructor(private readonly http: HttpClient) {}
 
   async stock(code: string): Promise<SinaQuote | null> {
+    let tdx: SinaQuote | null = null
     try {
-      const tdx = await this.tdxStock(code)
-      if (tdx) return tdx
+      tdx = await this.tdxStock(code)
     } catch {}
-    try {
-      const tdx = await this.tdxStock(code)
-      if (tdx) return tdx
-    } catch {}
+    let sina: SinaQuote | null = null
     try {
       const f = quotedFields(await this.http.text(HQ + marketOf(code) + code, READ_GBK), ',')
-      if (f.length < 32 || !f[0]) return null
-      const price = requireFloat(f[3])
-      const prev_close = requireFloat(f[2])
-      const chg = price - prev_close
-      return {
-        name: f[0], price, prev_close, open: requireFloat(f[1]),
-        high: requireFloat(f[4]), low: requireFloat(f[5]),
-        volume: requireFloat(f[8]), amount: requireFloat(f[9]), chg,
-        chg_pct: prev_close ? chg / prev_close * 100 : 0,
-        date: f[30], time: f[31],
+      if (f.length >= 32 && f[0]) {
+        const price = requireFloat(f[3])
+        const prev_close = requireFloat(f[2])
+        const chg = price - prev_close
+        sina = {
+          name: f[0], price, prev_close, open: requireFloat(f[1]),
+          high: requireFloat(f[4]), low: requireFloat(f[5]),
+          volume: requireFloat(f[8]), amount: requireFloat(f[9]), chg,
+          chg_pct: prev_close ? chg / prev_close * 100 : 0,
+          date: f[30], time: f[31],
+        }
       }
-    } catch {
-      return null
+    } catch {}
+    if (tdx) {
+      if (!tdx.name && sina) tdx.name = sina.name
+      return tdx
     }
+    return sina
   }
-
-
-
 
   private async tdxStock(code: string): Promise<SinaQuote | null> {
     const d = await this.http.json(TDX_BASE + '/stock?code=' + code) as { ok?: boolean; data?: Record<string, unknown> }

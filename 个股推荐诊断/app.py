@@ -622,7 +622,7 @@ def f10_industry(code):
             csrc = m2.group(1).strip() if m2 else ''
             return {'industry3': tdx_hy, 'industry_short': short, 'csrc': csrc}
     try:
-        pref = 'SH' if code[0] == '6' else 'SZ'
+        pref = 'BJ' if code[0] in '489' else ('SH' if code[0] == '6' else 'SZ')
         d = json.loads(http_get(
             f"https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code={pref}{code}",
             {'Referer': 'https://emweb.securities.eastmoney.com/'}))
@@ -735,10 +735,19 @@ def build_diagnosis(text):
              'turnover': b.get('turnover'), 'amount': b.get('amount'),
              'name': b.get('name') or ''}
         t = {'turnover': b.get('turnover')}
-        if not e['industry']:
-            # 通达信行业板块文件本机不可用时，仅行业这一项回退东财（其它字段仍用通达信）
+        if not e['industry'] or not e['name'] or not q.get('name'):
+            # 通达信代码表不含北交所 920 段，缺名称或行业时回退公网接口补齐
             _em = em_stock(code)
-            e['industry'] = (_em or {}).get('industry') or ''
+            e['industry'] = e['industry'] or (_em or {}).get('industry') or ''
+            e['name'] = e['name'] or (_em or {}).get('name') or ''
+            if not q.get('name') or not e['name']:
+                _sq = sina_stock(code)
+                _nm = (_sq or {}).get('name') or ''
+                q['name'] = q.get('name') or _nm
+                e['name'] = e['name'] or _nm
+            if not e['industry']:
+                _f10 = f10_industry(code)
+                e['industry'] = _f10.get('industry3') or _f10.get('industry_short') or ''
     else:
         q = sina_stock(code)
         # 北交所老代码（4/8 开头）新浪常返回 0 价，用东财行情兜底
