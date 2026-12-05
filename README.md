@@ -1,4 +1,4 @@
-# Mastering the A-Share Market
+# Cracking the A-share Code
 
 An open-source research assistant for the A-share (China stock) market: daily closing reports, pre-market outlook, policy and sentiment radar, stock picks and single-stock diagnostics. The desktop edition runs as a small local web app; an Android app shares the same reports.
 
