@@ -113,7 +113,7 @@
       <h2>个股诊断（支持股票名称或代码）</h2>
       <div class="searchbox">
         <input id="diag-input" type="text" autocomplete="off"
-               placeholder="输入股票名称或代码，如 招商银行 / 00700 / 中芯国际"
+               placeholder="输入 A 股名称或 6 位代码，如 招商银行 / 600036 / 中芯国际"
                oninput="onSuggest(this.value)"
                onkeydown="if(event.key==='Enter')runDiag()">
         <button onclick="runDiag()">诊断</button>
@@ -258,7 +258,7 @@ function renderSuggest(cands){
   for(var i=0;i<cands.length;i++){
     var c = cands[i];
     h += '<span class="cand" data-code="'+esc(c.code)+'" data-name="'+esc(c.name)+'">'
-       + '<span class="mk '+esc(c.market)+'">'+(c.market==='hk'?'港':'A')+'</span>'
+       + '<span class="mk '+esc(c.market)+'">A</span>'
        + esc(c.name)+' '+esc(c.code)+'</span>';
   }
   box.innerHTML = h;

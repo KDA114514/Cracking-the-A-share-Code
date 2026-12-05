@@ -5,7 +5,7 @@
 > **【2026-12-04 架构变更 · 重要】** WorkBuddy 积分用尽，云数据库「写入」通道（exec_sql MCP）已失效，改用**本地 HTTP 服务 + WebView**：
 > - 电脑端 `个股推荐诊断/app.py`（端口 8765）新增 `/report/close|policy|recommend` 路由直接吐最新 HTML，并绑定 `0.0.0.0` 供局域网访问。
 > - 手机 app（`E:/AA_Daily_A_Shares/stock_diagnose/`）三个报告页全部改为 **WebView 加载** `http://<电脑IP>:8765/report/<type>`，不再走云端 JSON。电脑 IP 默认 `10.202.33.172`，app 右上角齿轮可改。
-> - 定时任务不再写云端，只需生成本地 HTML/JSON/zip；21:00 打包归档定时任务已按用户要求删除（`archive_daily.py` 保留但不再触发）。诊断页仍实时联网。
+> - 定时任务不再写云端，只需生成本地 HTML/JSON/zip；21:00 打包归档定时任务已按用户要求删除（`archive_daily.py` 已移入 `99_归档/`，不再触发）。诊断页仍实时联网。
 
 > **【2026-12-04 诊股模块增强】** ①个股诊断已支持**港股**（5 位代码直输如 `00700`，或名称如「腾讯控股」；行情走腾讯 `qt.gtimg.cn/q=hkXXXXX` GBK 源 + 新浪 `rt_hk` 兜底；港股走行业口径兜底，不查 A 股 F10）。②名称检索改为**汉字模糊匹配**（`cn_only` 只保留汉字，去掉 -W/-S/-B 等字母后缀；对港股/科创/北交所带字母的名字友好）。③内置港股名称库约 60 只（腾讯/阿里/美团/小米/汇丰/友邦/港交所等），见 `app.py` 的 `HK_NAME_MAP` 与 `diagnose.dart` 的 `hkNameMap`。
 > **【2026-12-04 云端随时访问 · 已完成】** 报告已托管到**腾讯云 COS**（Bucket `stockdiagnose-1343929157`，地域 `ap-guangzhou`，公有读）。电脑端定时任务生成报告后运行 `push_cloud.py` 上传到固定文件名 `close.html`/`policy.html`/`recommend.html`；手机 app **优先本地（内网快）→ 回退公网 COS**，电脑关机/跨网络也能看。密钥存 `E:/AA_Daily_A_Shares/cloud_config.json`（勿上传/勿写进报告）。
@@ -25,14 +25,15 @@
 
 > **【2026-12-04 软件改名「玩转A股」 + 打包停用 + 电脑端同步】**
 > 1) 软件名称改为「玩转A股」（app 显示名与电脑端网页标题）；内部项目目录 `stock_diagnose` 与 Android `applicationId` 不改（避免覆盖安装冲突）。
-> 2) 「每日报告打包归档」定时任务已删除（21:00 不再打 zip），`archive_daily.py` 保留但不再触发。
-> 3) 电脑端发布包新增 `sync_reports.py + 更新报告.bat`（位于 `E:/AA_Daily_A_Shares/电脑端发布/`）：朋友双击即从 COS 公网拉取最新三份报告 + 推荐池，零密钥，无需重新打包。发布包名 `玩转A股-电脑端-YYYYMMDD.zip`。
+> 2) 「每日报告打包归档」定时任务已删除（21:00 不再打 zip），`archive_daily.py` 已移入 `99_归档/`，不再触发。
+> 3) 电脑端发布包新增 `sync_reports.py + 更新报告.bat`（位于 `E:/AA_Daily_A_Shares/发布/电脑端发布/`）：朋友双击即从 COS 公网拉取最新三份报告 + 推荐池，零密钥，无需重新打包。发布包名 `玩转A股-电脑端-YYYYMMDD.zip`。
 
 > **【2026-12-04 搜索/HK/BJ/科创 + 手机表格 + 类型1/2 重选】**
 > 1) 诊股搜索：东财联想放宽到科创板（`Classify=23`）、北交所（`NEEQ`）、港股（`Classify=HK` 且代码以 0 开头），过滤期货/窝轮牛熊证/基金/板块等噪音；电脑 `em_suggest_multi` 与手机 `QuoteService.suggestMulti` 同步，均支持汉字模糊 + 多候选点选。
 > 2) 港股个股信息：新增 `em_stock_hk`（`app.py`）与 `QuoteService.emHK`（Dart），补总市值/流通市值/PE/PB/行业/换手/成交额；港股 `asof` 标「港股实时行情（最新）」。
 > 3) 北交所：新浪 `bj` 行情返回 0 价时用东财 `em_quote`（`0.XXXXXX`）兜底；手机 `sina()` 修正北交所 `bj` 前缀；老 4/8 开头代码的东财名后缀「(已切换)」自动去除。
 > 4) 手机表格：三份 HTML 在 `@media(max-width:720px)` 给表格容器加 `overflow-x:auto`（收盘/推荐 `.card`、政策 `section`）、表格 `min-width:500px`，手机上可左右拖动查看被遮挡列，桌面端不变。
+> 6) 横屏省空间：①app 顶部标题栏（收盘/雷达/推荐/诊断共用）右侧加「收起/展开标题」按钮，收起后高度 56→36、字号 20→14，状态存 `SharedPreferences('appbar_collapsed')`；②收盘 HTML 的「每日简报/每日深度分析」标签栏在 `@media(max-width:1024px)` 下缩小（padding 7px、字号 13px），并带「收起 ▲」按钮可折成一条细条（仅移动端显示，桌面端不变）。
 > 5) 类型1/2 重选（12-04 收盘）：类型1 圣泉集团(605589)/林洋能源(601222)/安科瑞(300286)，类型2 凯赛生物(688065)/恒实科技(300513)/金禾实业(002597)；国电南瑞(600406) 因「错杀已修复」调出并写入 `removed` 调出提醒。
 
 ## 一、项目全貌
@@ -54,7 +55,7 @@
 - 三个报告任务末尾已加"写云端"步骤（供安卓 app 拉取），见第六节。
 
 ## 三、数据源与接口（关键）
-- 行情：新浪 `hq.sinajs.cn`（GBK，sh/sz/bj+代码，需 Referer）；东财 `push2`（UTF-8，f43价格/f162PE/f167PB/f168换手等 ÷100，f116市值元直接取）；腾讯 `qt.gtimg.cn`（兜底）。
+- 行情：**首选通达信数据桥 `tdx-bridge`（Go，TCP 7709 主板，见第九节；港股 7727 已于 2026-12-05 下线）**；桥不可用时回退新浪 `hq.sinajs.cn`（GBK，sh/sz/bj+代码，需 Referer）；东财 `push2`（UTF-8，f43价格/f162PE/f167PB/f168换手等 ÷100，f116市值元直接取）；腾讯 `qt.gtimg.cn`（兜底）。
 - 个股 F10 画像：东财 `emweb.securities.eastmoney.com/PC_HSF10/` 五接口（CompanySurvey/BusinessAnalysis/CoreConception/ShareholderResearch，部分 gzip）+ datacenter `RPT_F10_FINANCE_MAINFINADATA`（营收净利单位元÷1e8）。
 - 兜底：domain_search 行情源（westock-data / neodata）；东财 clist 跌幅榜限流用新浪 `newSinaHy.php`。
 - 六大指数收盘用新浪 `s_` 前缀（成交额"万元"×10000 换亿）。
@@ -69,8 +70,9 @@
 - 4 标签：收盘报告 / 政策雷达 / 个股推荐 / 诊断。
 - 工具链：JDK17(Azul) `E:/dev/jdk17`、Flutter 3.50.1 `E:/dev/flutter`、Android SDK `E:/dev/android-sdk`（platform 34/36 + build-tools 34/36）。
 - 一键编译：`E:/AA_Daily_A_Shares/stock_diagnose/一键编译apk.bat`（已配国内镜像+工具链路径，纯英文+CRLF）。产物 `build/app/outputs/flutter-apk/app-release.apk`。
-- 报告页：WebView 通用组件 `lib/pages/report_webview.dart`，本地 `http://<PC_IP>:8765/report/<type>` 优先、4s 超时回退 COS；**回到前台自动重载 + 每 3 分钟静默重拉**（仅内容变化才重渲染）。
-- 主题：`lib/theme.dart` 动态 `AppColors`（浅色/深色两套，涨红跌绿不变）+ `main.dart` 的 `ThemeMode`，设置里「深夜模式」开关，`shared_preferences` 持久化。
+- 报告页：WebView 通用组件 `lib/pages/report_webview.dart`；`ReportServer` 改为**本地 8765 与 COS 并发竞速**（本地 0.9s / 云端 8s 超时，首个成功即用），首屏与手动刷新 0.1~0.6s。**已取消 3 分钟定时自动刷新**（2026-12-05 用户要求），只留右下角刷新按钮 + 回前台静默补一次（不显示 loading，内容没变不重渲染）。
+- 主题：`lib/theme.dart` 动态 `AppColors`（浅色/深色两套，涨红跌绿不变）+ `main.dart` 的 `ThemeMode`，设置里「深夜模式」开关，`shared_preferences` 持久化。深色下标题栏用 `#16203A`（原来是亮蓝 `#6EA8FF`，跟暗色页面割裂）。
+- **报告页深色**：三页是 WebView 里的电脑端 HTML，`report_webview.dart` 在 `</head>` 前注入 `_darkCss`（覆盖全部 CSS 变量 + 表头/标签/徽章/免责声明等写死浅色处；图表 canvas 用 `invert(1) hue-rotate(180deg)`）。新增 HTML 样式不要写死浅色，否则深色下漏白。
 - 诊断页：顶部目录速达 + 三部分可折叠，默认全部折叠；`_run` 有 try/catch 兜底，异常不会卡 loading。
 - 已加：AndroidManifest 的 `INTERNET` 权限 + `usesCleartextTraffic=true`（否则行情接口全失败）。
 - gradle 国内镜像：`~/.gradle/init.d/aliyun.gradle` + 项目 `android/settings.gradle.kts` + flutter SDK `packages/flutter_tools/gradle/settings.gradle.kts`（已去 FAIL_ON_PROJECT_REPOS）。
@@ -94,3 +96,35 @@
 - 数据不许留空白（多换源、多轮检索，兜底 domain_search）；博主观点三级回退（当日→最近几日→标未检索到），禁止编造/张冠李戴。
 - 红涨绿跌、数据标来源+时点、内联 JS 交付前 `node --check`、Python 改后 `ast.parse`、文末固定免责声明。
 - 打包归档是电脑端功能，不写进 app。
+
+## 九、通达信数据桥 tdx-bridge（Go，2026-12-05 接入）
+> 目标：把行情从「公网 HTTP（新浪/东财/腾讯，易反爬限流）」换成「通达信 TCP 二进制协议」。
+
+- 源码/产物：`E:/AA_Daily_A_Shares/数据源/tdx-bridge/`，产物 `tdx-bridge.exe`（约 12.9 MB，纯静态，无需装 Go）。
+- 数据源库：`E:/AA_Daily_A_Shares/数据源/tdx-network-source/`（用户提供，`go-tdx` + `tdxlib` + `injoyai-base`，go.mod 用 replace 指向本地目录，不联网拉依赖）。
+- Go 工具链：`E:/dev/go/bin/go.exe`（1.27.4，便携版解压在 `E:/dev/go`，只用于编译，运行时不需要）。
+- 协议分工：**A股/北交所 = 主行情 TCP 7709**。扩展行情 `TdxExHq` TCP 7727（港股 `market=31`）**已移出桥的路由与 app 调用链**（2026-12-05 港股下线），库还在，需要时可再挂。
+- 监听：默认 `0.0.0.0:9010`（手机同一局域网可访问），`-addr 127.0.0.1:9010` 可只开本机。启动：`启动数据桥.bat`。
+- 接口：`/health`、`/stock`（行情+市值+PE/PB+换手+行业，A股）、`/quote`、`/kline`、`/index/quote`、`/finance`、`/hk/stock`、`/hk/quote`、`/hk/kline`、`/codes`、`/search`、`/blocks`、`/industry`、`/diag/sources`。
+- 缓存：进程内 TTL（行情 2~5s、K线 20s、财务/统计 10min、代码表 12h、板块 2h）+ 磁盘缓存 `数据源/tdx-bridge/data/*.json`；同 key 并发用 singleflight 合并；最多 4 个并发 TDX 调用。
+- **单位坑（已修正）**：`tdxlib` 的 finance 解码把资产/负债/利润类字段按「万元 ×10000」，实测原始单位是**千元**，输出会整体大 10 倍（茅台净资产 2.712e12），桥里统一 `÷10` 后才是元。**股本类（总股本/流通股本）单位是万股，×10000 是对的，不能一起除。**
+- 数据口径：K线时间 `2026-12-04T15:00:00+08:00`（日线 15:00）、价格元不复权、Volume 单位**手**、成交额元、空结果 `null`。
+- 已确认不可用的项：本机连的服务器 `block_hy.dat`（行业板块成分文件）返回 0 字节 → 桥的行业映射为空，`app.py` 对「行业」这一项单独回退东财 `em_stock`/`f10_industry`，其余字段仍用通达信。`concept/style/region` 板块、`tdxhy.cfg`、`zhb.zip→tdxzs.cfg` 均正常。
+- 降级策略（关键）：`个股推荐诊断/tdx_bridge.py` 任何异常都返回 `None`；`app.py` 与 Dart `quote_service.dart` 都是「桥优先 → 原来公网接口兜底」，桥没启动不会白屏。
+- 港股口径（不编造）：通达信扩展行情只给 现价/昨收/开高低/成交量/日K，**不给名称、F10、市值、PE/PB、行业、换手**。桥里这些字段一律 `null`；名称取腾讯、估值取东财 `secid=116.xxxxx`，两边都拿不到就显示「—/未获取」，绝不用 A 股口径顶替。
+- 手机端：`quote_service.dart` 里 `bridgeHost = ReportServer.host`（沿用 8765 的局域网 IP）、`bridgePort = 9010`，超时 2.5s 快速失败后走公网。
+
+## 十、目录结构（2026-12-05 整理）
+> 完整导航见 `E:/AA_Daily_A_Shares/README.md`。
+
+- **根目录保持不动（定时任务提示词硬编码，automation 只能删不能改）**：`A股收盘报告-完整提示词.md`、`push_cloud.py`、`cloud_config.json`、`收盘报告/`、`政策舆情报告/`、`个股推荐/`、`个股推荐诊断/`、`.workbuddy/`。
+- **`stock_diagnose/` 也必须留在根目录**：`个股推荐诊断/app.py` 用 `os.path.dirname(BASE)` + `stock_diagnose/assets/knowledge.json` 找知识库，两者必须同级。
+- 归位后的新目录：`数据源/`（tdx-bridge + tdx-network-source + 原始 zip）、`发布/`（pack_desktop.py + 电脑端发布/）、`文档/`、`99_归档/`（旧副本/旧打包/旧电脑端程序/已停用 archive_daily.py）。
+- `_segments/`、`腾讯云OSS-API/` 是用户自行整理的目录，**不动**。
+- E 盘根目录已清空本项目文件（`MEMORY.md` / `A股收盘报告-完整提示词.md` / `opencode工作交接提示词.md` / `REAL WORK SITUATION MEMORY.md` / `AA 每日A股*.zip` 均已归位或归档）。
+
+## 十一、诊股只做全 A 股（2026-12-05）
+- 用户确认港股资料抓不全，**港股整体下线**，诊股范围 = 全部 A 股个股。
+- 代码段白名单（`is_stock_code` / `isStockCode`，Py 与 Dart 各一份、保持一致）：沪 `600/601/603/605/688/689`、深 `000/001/002/003/300/301`、北交所 `430/83x/87x/88x/920`。
+- 双保险：① 白名单外的 6 位代码（ETF/LOF/基金/债券，如 `510300`、`487001`）与 5 位港股写法（`00700`/`700`）在 `resolve_code` 直接判「未能识别」；② 解析到代码但取不到有效行情（停牌/退市/非个股）时 `build_diagnosis` 返回「未查到有效行情」，不输出空壳档案。
+- 东财联想同步收紧：只收白名单代码，并继续用 `Classify` 噪音集合过滤。

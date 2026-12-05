@@ -9,7 +9,7 @@ An open-source research assistant for the A-share (China stock) market: daily cl
 - **Closing report** — what moved the market today, with sources for every data point.
 - **Policy & sentiment radar** — regulatory and news-driven themes.
 - **Stock picks** — four buckets (oversold, expectation-driven, right-side momentum, short-term), each with rationale, catalysts, risks and source.
-- **Stock diagnostics** — enter a name or code (A-share, Hong Kong, STAR Market, BSE) and get live quotes plus a three-part diagnosis.
+- **Stock diagnostics** — enter a name or 6-digit code (all A-share: SSE/SZSE main boards, STAR Market, ChiNext, BSE) and get live quotes plus a three-part diagnosis.
 
 ## Quick start
 
