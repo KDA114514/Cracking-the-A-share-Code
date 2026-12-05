@@ -721,6 +721,8 @@ def build_diagnosis(text):
         return {'ok': False, 'msg': f'解析到的代码 {code} 不是有效的 6 位 A 股代码。'}
     # A 股优先走通达信桥（行情+市值+PE/PB+换手+行业一次取全），失败再回退公网接口
     b = tdx_bridge.stock(code)
+    e = {}
+    t = {}
     if b and (b.get('price') or 0) > 0:
         q = {k: b.get(k) for k in ('name', 'code', 'price', 'prev_close', 'open',
                                    'high', 'low', 'volume', 'amount', 'chg',
@@ -744,7 +746,10 @@ def build_diagnosis(text):
             q = em_quote(code)
         e = em_stock(code)
         t = tencent_stock(code)
-    tdx_mv = tdx_bridge.stock(code) or {}
+    tdx_mv = b if b and (b.get('price') or 0) > 0 else (tdx_bridge.stock(code) or {})
+    if not t.get('pe'):
+        tk = tencent_stock(code)
+        t = {**tk, **{k: v for k, v in t.items() if v is not None}}
     industry = e.get('industry') or tdx_mv.get('industry_short') or ''
     if not industry:
         f10 = f10_industry(code)
