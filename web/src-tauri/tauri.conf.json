@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "玩转A股",
+  "productName": "Cracking-the-A-share-Code",
   "version": "0.1.0",
   "identifier": "com.example.stockdiagnose.desktop",
   "build": {
