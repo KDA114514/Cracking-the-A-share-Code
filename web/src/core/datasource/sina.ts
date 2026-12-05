@@ -4,28 +4,77 @@ import { HttpClient, object, parseJson, quoteParam, quotedFields, requireFloat, 
 import { hkCode, marketOf, validCode } from './security-id'
 
 const HQ = 'http://hq.sinajs.cn/list='
+const DEFAULT_TDX_BASE = 'http://127.0.0.1:9010'
 const READ_GBK = { referer: 'https://finance.sina.com.cn', encoding: 'gbk' } as const
 
 export class Sina {
-  constructor(private readonly http: HttpClient) {}
+  private readonly tdxBase: string
+
+  constructor(private readonly http: HttpClient, tdxBase?: string) {
+    this.tdxBase = tdxBase || DEFAULT_TDX_BASE
+  }
 
   async stock(code: string): Promise<SinaQuote | null> {
+    let tdx: SinaQuote | null = null
+    try {
+      tdx = await this.tdxStock(code)
+    } catch {}
+    let sina: SinaQuote | null = null
     try {
       const f = quotedFields(await this.http.text(HQ + marketOf(code) + code, READ_GBK), ',')
-      if (f.length < 32 || !f[0]) return null
-      const price = requireFloat(f[3])
-      const prev_close = requireFloat(f[2])
-      const chg = price - prev_close
-      return {
-        name: f[0], price, prev_close, open: requireFloat(f[1]),
-        high: requireFloat(f[4]), low: requireFloat(f[5]),
-        volume: requireFloat(f[8]), amount: requireFloat(f[9]), chg,
-        chg_pct: prev_close ? chg / prev_close * 100 : 0,
-        date: f[30], time: f[31],
+      if (f.length >= 32 && f[0]) {
+        const price = requireFloat(f[3])
+        const prev_close = requireFloat(f[2])
+        const chg = price - prev_close
+        sina = {
+          name: f[0], price, prev_close, open: requireFloat(f[1]),
+          high: requireFloat(f[4]), low: requireFloat(f[5]),
+          volume: requireFloat(f[8]), amount: requireFloat(f[9]), chg,
+          chg_pct: prev_close ? chg / prev_close * 100 : 0,
+          date: f[30], time: f[31],
+        }
       }
-    } catch {
-      return null
+    } catch {}
+    if (tdx) {
+      if (!tdx.name && sina) tdx.name = sina.name
+      return tdx
     }
+    return sina
+  }
+
+  private async tdxStock(code: string): Promise<SinaQuote | null> {
+    const d = await this.http.json(this.tdxBase + '/stock?code=' + code) as { ok?: boolean; data?: Record<string, unknown> }
+    const q = d?.ok ? d.data : undefined
+    if (!q) return null
+    const price = Number(q.price ?? 0)
+    const prev_close = Number(q.prev_close ?? 0)
+    if (!(price > 0) || !(prev_close > 0)) return null
+    return {
+      name: String(q.name ?? ''), code: String(q.code ?? code), price, prev_close,
+      open: Number(q.open ?? price), high: Number(q.high ?? price), low: Number(q.low ?? price),
+      volume: Number(q.volume ?? 0), amount: Number(q.amount ?? 0),
+      chg: Number(q.chg ?? 0), chg_pct: Number(q.chg_pct ?? 0),
+      date: String(q.date ?? ''), time: String(q.time ?? ''),
+    }
+  }
+
+  private async tdxIndices(symbols: readonly string[]): Promise<DiagnosisIndices> {
+    const codes = symbols.map(s => s.slice(2)).join(',')
+    const d = await this.http.json(this.tdxBase + '/index/quote?codes=' + codes) as { ok?: boolean; data?: Record<string, unknown>[] }
+    if (!d?.ok || !d.data) return {}
+    const out: DiagnosisIndices = {}
+    for (const q of d.data) {
+      const price = Number(q.price ?? 0)
+      const prev = Number(q.prev_close ?? 0)
+      const name = String(q.name ?? q.code ?? '')
+      if (!name || !(price > 0)) continue
+      const chg = Number(q.chg ?? 0)
+      out[name] = {
+        name, price, chg, chg_pct: Number(q.chg_pct ?? 0),
+        amount: Number(q.amount ?? 0), date: String(q.date ?? ''),
+      }
+    }
+    return out
   }
 
   async index(symbol: string): Promise<IndexQuote | null> {
@@ -39,6 +88,10 @@ export class Sina {
   }
 
   async indices(symbols: readonly string[]): Promise<DiagnosisIndices> {
+    try {
+      const tdx = await this.tdxIndices(symbols)
+      if (Object.keys(tdx).length > 0) return tdx
+    } catch {}
     try {
       const body = await this.http.text(HQ + symbols.join(','), READ_GBK)
       const out = new Map<string, DiagnosisIndices[string]>()

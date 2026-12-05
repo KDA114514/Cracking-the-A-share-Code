@@ -15,12 +15,14 @@ use tauri_plugin_shell::{
 
 const BACKEND_HOST: &str = "127.0.0.1";
 const BACKEND_PORT: u16 = 8765;
+const TDX_PORT: u16 = 9010;
 const CONFIG_FILE_NAME: &str = "config.json";
 const SERVICE_CHECK_TIMEOUT: Duration = Duration::from_millis(300);
 
 #[derive(Default)]
 pub struct BackendState {
     child: Mutex<Option<CommandChild>>,
+    tdx_child: Mutex<Option<CommandChild>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,6 +48,8 @@ struct BackendConfig {
     app_py: Option<String>,
     #[serde(alias = "root_dir")]
     root_dir: Option<String>,
+    #[serde(alias = "tdx_exe")]
+    tdx_exe: Option<String>,
 }
 
 impl Default for BackendConfig {
@@ -55,6 +59,7 @@ impl Default for BackendConfig {
             python: Some("python".to_string()),
             app_py: None,
             root_dir: None,
+            tdx_exe: None,
         }
     }
 }
@@ -72,6 +77,12 @@ pub fn start_if_enabled(app: &AppHandle) {
         return;
     }
 
+    let Some(config_dir) = config_path.parent() else {
+        eprintln!("[backend] 无法确定配置目录");
+        return;
+    };
+    start_tdx(app, &config.backend, config_dir);
+
     if service_is_listening() {
         eprintln!(
             "[backend] {BACKEND_HOST}:{BACKEND_PORT} 已在监听，使用外部服务，不接管"
@@ -79,10 +90,6 @@ pub fn start_if_enabled(app: &AppHandle) {
         return;
     }
 
-    let Some(config_dir) = config_path.parent() else {
-        eprintln!("[backend] 无法确定配置目录");
-        return;
-    };
     let Some(app_py) = resolve_app_py(&config.backend, config_dir) else {
         return;
     };
@@ -205,8 +212,90 @@ fn non_empty(value: Option<&str>) -> Option<&str> {
 }
 
 fn service_is_listening() -> bool {
-    let addr = SocketAddr::from(([127, 0, 0, 1], BACKEND_PORT));
+    port_is_listening(BACKEND_PORT)
+}
+
+fn port_is_listening(port: u16) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
     TcpStream::connect_timeout(&addr, SERVICE_CHECK_TIMEOUT).is_ok()
+}
+
+fn start_tdx(app: &AppHandle, config: &BackendConfig, config_dir: &Path) {
+    if port_is_listening(TDX_PORT) {
+        eprintln!("[tdx] {BACKEND_HOST}:{TDX_PORT} 已在监听，使用外部服务，不接管");
+        return;
+    }
+    let Some(exe) = resolve_tdx_exe(config, config_dir) else {
+        eprintln!("[tdx] 未配置 tdxExe，跳过启动");
+        return;
+    };
+    let Some(work_dir) = exe.parent() else {
+        eprintln!("[tdx] 无法确定 TDX 服务的工作目录");
+        return;
+    };
+    match spawn_tdx(app, &exe, work_dir) {
+        Ok(pid) => eprintln!("[tdx] 已启动 TDX 服务（pid={pid}），程序={}", exe.display()),
+        Err(err) => eprintln!("[tdx] 启动失败：{err}"),
+    }
+}
+
+fn resolve_tdx_exe(config: &BackendConfig, config_dir: &Path) -> Option<PathBuf> {
+    if let Some(exe) = non_empty(config.tdx_exe.as_deref()) {
+        let path = PathBuf::from(exe);
+        if path.is_absolute() {
+            return Some(path);
+        }
+        let joined = config_dir.join(&path);
+        return joined.is_file().then_some(joined);
+    }
+    let root = non_empty(config.root_dir.as_deref()).map(PathBuf::from)?;
+    let candidate = root.join("tdxserver").join("tdxserver.exe");
+    candidate.is_file().then_some(candidate)
+}
+
+fn spawn_tdx(app: &AppHandle, exe: &Path, work_dir: &Path) -> Result<u32, String> {
+    let (mut rx, child) = app
+        .shell()
+        .command(exe.to_string_lossy().as_ref())
+        .current_dir(work_dir)
+        .set_process_group(true)
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(|err| format!("无法启动 {}: {err}", exe.display()))?;
+
+    let pid = child.pid();
+    let state = app.state::<BackendState>();
+    {
+        let mut slot = state
+            .tdx_child
+            .lock()
+            .map_err(|_| "TDX 进程状态锁已损坏".to_string())?;
+        if let Some(previous) = slot.replace(child) {
+            let previous_pid = previous.pid();
+            eprintln!("[tdx] 替换旧的 TDX 进程 pid={previous_pid}");
+            let _ = previous.kill();
+        }
+    }
+
+    std::thread::spawn(move || {
+        while let Some(event) = rx.blocking_recv() {
+            match event {
+                CommandEvent::Stdout(line) => {
+                    eprintln!("[tdx] {}", String::from_utf8_lossy(&line).trim_end())
+                }
+                CommandEvent::Stderr(line) => {
+                    eprintln!("[tdx] {}", String::from_utf8_lossy(&line).trim_end())
+                }
+                CommandEvent::Terminated(payload) => {
+                    eprintln!("[tdx] 进程退出：{payload:?}");
+                    break;
+                }
+                _ => {}
+            }
+        }
+    });
+
+    Ok(pid)
 }
 
 fn spawn_backend(

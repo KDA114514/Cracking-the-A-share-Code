@@ -8,7 +8,7 @@
 
 双击「启动.bat」即可打开。
 """
-import json, os, re, time, datetime, urllib.request, urllib.parse
+import gzip, json, os, re, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP)
@@ -33,7 +33,21 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
     h.update(headers or {})
     req = urllib.request.Request(url, headers=h)
     with urllib.request.urlopen(req, timeout=timeout) as r:
-        return r.read().decode(decode, 'ignore')
+        raw = r.read()
+        if r.headers.get('Content-Encoding', '').lower() == 'gzip':
+            raw = gzip.decompress(raw)
+        return raw.decode(decode, 'ignore')
+
+
+TDX_BASE = 'http://127.0.0.1:8770'
+
+
+def tdx_get(path, timeout=6):
+    try:
+        with urllib.request.urlopen(TDX_BASE + path, timeout=timeout) as r:
+            return json.loads(r.read().decode('utf-8', 'ignore'))
+    except Exception:
+        return None
 
 
 # ---------------- 名称 / 代码解析 ----------------
@@ -207,6 +221,24 @@ def resolve_code(text):
 # ---------------- 数据源（全部容错） ----------------
 
 def sina_stock(code):
+    d = tdx_get('/quote?codes=' + code)
+    if d and d.get('ok') and d.get('data'):
+        q = d['data'][0]
+        price = q.get('close') or 0.0
+        prev = q.get('last_close') or 0.0
+        chg = price - prev
+        chg_pct = chg / prev * 100 if prev else 0.0
+        name = ''
+        sg = tdx_get('/suggest?q=' + code)
+        if sg and sg.get('ok'):
+            for it in sg.get('candidates') or []:
+                if it.get('code') == code:
+                    name = it.get('name') or ''
+                    break
+        return {'name': name, 'price': price, 'prev_close': prev, 'open': q.get('open') or 0.0,
+                'high': q.get('high') or 0.0, 'low': q.get('low') or 0.0,
+                'volume': float(q.get('volume') or 0), 'amount': float(q.get('amount') or 0),
+                'chg': chg, 'chg_pct': chg_pct, 'date': '', 'time': ''}
     try:
         txt = http_get(f"http://hq.sinajs.cn/list={market_of(code)}{code}",
                        {'Referer': 'https://finance.sina.com.cn'}, 'gbk')
@@ -250,6 +282,27 @@ def sina_indices(syms):
     休市时返回最近一个交易日的收盘快照；开市时返回最新盘中快照。
     """
     out = {}
+    d = tdx_get('/index?codes=' + ",".join(s[2:] for s in syms))
+    if d and d.get('ok') and d.get('data'):
+        names = {}
+        sg_all = tdx_get('/codes')
+        if sg_all and sg_all.get('ok'):
+            for it in sg_all.get('data') or []:
+                names[it.get('code')] = it.get('name')
+        for q in d['data']:
+            code = q.get('code') or ''
+            price = q.get('close') or 0.0
+            prev = q.get('last_close') or 0.0
+            chg = price - prev if prev else 0.0
+            nm = names.get(code) or code
+            out[nm] = {
+                'name': nm, 'price': price, 'chg': chg,
+                'chg_pct': (chg / prev * 100) if prev else 0.0,
+                'amount': float(q.get('amount') or 0),
+                'date': '', 'time': '',
+            }
+        if out:
+            return out
     try:
         txt = http_get("http://hq.sinajs.cn/list=" + ",".join(syms),
                        {'Referer': 'https://finance.sina.com.cn'}, 'gbk')
@@ -442,7 +495,25 @@ def _sector_hit(industry, rows):
 
 
 def em_stock(code, tries=3):
-    last = None
+    out = {}
+    q = tdx_get('/quote?codes=' + code)
+    f = tdx_get('/finance?code=' + code)
+    if q and q.get('ok') and q.get('data') and f and f.get('ok') and f.get('data'):
+        quote = q['data'][0]
+        fin = f['data']
+        price = quote.get('close') or 0.0
+        total_shares = float(fin.get('总股本') or 0)
+        float_shares = float(fin.get('流通股本') or 0)
+        if price > 0 and total_shares > 0:
+            out['total_mv'] = total_shares * price
+            out['float_mv'] = float_shares * price
+        sg = tdx_get('/suggest?q=' + code)
+        if sg and sg.get('ok'):
+            for it in sg.get('candidates') or []:
+                if it.get('code') == code:
+                    out['name'] = it.get('name') or ''
+                    break
+
     for _ in range(tries):
         try:
             d = json.loads(http_get(
@@ -455,18 +526,41 @@ def em_stock(code, tries=3):
                     return float(v) / 100.0
                 except Exception:
                     return None
-            return {'total_mv': data.get('f116'), 'float_mv': data.get('f117'),
-                    'industry': data.get('f127') or '', 'board': data.get('f128') or '',
-                    'pe': x2(data.get('f162')), 'pb': x2(data.get('f167')),
-                    'name': data.get('f58') or ''}
-        except Exception as e:
-            last = e
+            em = {'total_mv': data.get('f116'), 'float_mv': data.get('f117'),
+                  'industry': data.get('f127') or '', 'board': data.get('f128') or '',
+                  'pe': x2(data.get('f162')), 'pb': x2(data.get('f167')),
+                  'name': data.get('f58') or ''}
+            for k, v in em.items():
+                if out.get(k) in (None, '', 0):
+                    out[k] = v
+            return out
+        except Exception:
             time.sleep(0.5)
-    return {}
+    return out
 
 
 def em_quote(code, tries=2):
     """东财个股行情（A股/科创板/北交所，UTF-8 JSON）。新浪缺价时兜底。"""
+    d = tdx_get('/quote?codes=' + code)
+    if d and d.get('ok') and d.get('data'):
+        q = d['data'][0]
+        price = q.get('close') or 0.0
+        prev = q.get('last_close') or 0.0
+        if price > 0 and prev > 0:
+            name = ''
+            sg = tdx_get('/suggest?q=' + code)
+            if sg and sg.get('ok'):
+                for it in sg.get('candidates') or []:
+                    if it.get('code') == code:
+                        name = it.get('name') or ''
+                        break
+            return {'name': name, 'code': code,
+                    'price': price, 'prev_close': prev,
+                    'open': q.get('open') or price,
+                    'high': q.get('high') or price,
+                    'low': q.get('low') or price,
+                    'volume': q.get('volume'), 'amount': q.get('amount'),
+                    'chg': price - prev, 'chg_pct': (price - prev) / prev * 100}
     for _ in range(tries):
         try:
             d = json.loads(http_get(
@@ -521,8 +615,17 @@ def tencent_stock(code):
 
 
 def f10_industry(code):
+    d = tdx_get('/f10?code=' + code + '&name=' + urllib.parse.quote('公司概况'))
+    if d and d.get('ok') and d.get('content'):
+        m = re.search(r'通达信研究行业│([^│]+)│', d['content'])
+        if m:
+            tdx_hy = m.group(1).strip()
+            short = tdx_hy.split('-')[-1].strip() if tdx_hy else ''
+            m2 = re.search(r'证监会行业│([^│]+)│', d['content'])
+            csrc = m2.group(1).strip() if m2 else ''
+            return {'industry3': tdx_hy, 'industry_short': short, 'csrc': csrc}
     try:
-        pref = 'SH' if code[0] == '6' else 'SZ'
+        pref = 'BJ' if code[0] in '489' else ('SH' if code[0] == '6' else 'SZ')
         d = json.loads(http_get(
             f"https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code={pref}{code}",
             {'Referer': 'https://emweb.securities.eastmoney.com/'}))
@@ -621,6 +724,8 @@ def build_diagnosis(text):
         return {'ok': False, 'msg': f'解析到的代码 {code} 不是有效的 6 位 A 股代码。'}
     # A 股优先走通达信桥（行情+市值+PE/PB+换手+行业一次取全），失败再回退公网接口
     b = tdx_bridge.stock(code)
+    e = {}
+    t = {}
     if b and (b.get('price') or 0) > 0:
         q = {k: b.get(k) for k in ('name', 'code', 'price', 'prev_close', 'open',
                                    'high', 'low', 'volume', 'amount', 'chg',
@@ -633,10 +738,19 @@ def build_diagnosis(text):
              'turnover': b.get('turnover'), 'amount': b.get('amount'),
              'name': b.get('name') or ''}
         t = {'turnover': b.get('turnover')}
-        if not e['industry']:
-            # 通达信行业板块文件本机不可用时，仅行业这一项回退东财（其它字段仍用通达信）
+        if not e['industry'] or not e['name'] or not q.get('name'):
+            # 通达信代码表不含北交所 920 段，缺名称或行业时回退公网接口补齐
             _em = em_stock(code)
-            e['industry'] = (_em or {}).get('industry') or ''
+            e['industry'] = e['industry'] or (_em or {}).get('industry') or ''
+            e['name'] = e['name'] or (_em or {}).get('name') or ''
+            if not q.get('name') or not e['name']:
+                _sq = sina_stock(code)
+                _nm = (_sq or {}).get('name') or ''
+                q['name'] = q.get('name') or _nm
+                e['name'] = e['name'] or _nm
+            if not e['industry']:
+                _f10 = f10_industry(code)
+                e['industry'] = _f10.get('industry3') or _f10.get('industry_short') or ''
     else:
         q = sina_stock(code)
         # 北交所老代码（4/8 开头）新浪常返回 0 价，用东财行情兜底
@@ -644,7 +758,11 @@ def build_diagnosis(text):
             q = em_quote(code)
         e = em_stock(code)
         t = tencent_stock(code)
-    industry = e.get('industry') or ''
+    tdx_mv = b if b and (b.get('price') or 0) > 0 else (tdx_bridge.stock(code) or {})
+    if not t.get('pe'):
+        tk = tencent_stock(code)
+        t = {**tk, **{k: v for k, v in t.items() if v is not None}}
+    industry = e.get('industry') or tdx_mv.get('industry_short') or ''
     if not industry:
         f10 = f10_industry(code)
         industry = f10.get('industry_short') or f10.get('industry3') or ''
@@ -656,8 +774,8 @@ def build_diagnosis(text):
     name = (q or {}).get('name') or matched or e.get('name') or STOCK_KB.get(code, {}).get('name') or code
     name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
 
-    total_mv = e.get('total_mv') or t.get('total_mv')
-    float_mv = e.get('float_mv') or t.get('float_mv')
+    total_mv = e.get('total_mv') or t.get('total_mv') or tdx_mv.get('total_mv')
+    float_mv = e.get('float_mv') or t.get('float_mv') or tdx_mv.get('float_mv')
     pe = e.get('pe') if e.get('pe') is not None else t.get('pe')
     pb = e.get('pb') if e.get('pb') is not None else t.get('pb')
     turnover = t.get('turnover')
@@ -953,7 +1071,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = 8765
+    port = int(os.environ.get("STOCK_PORT", 8765))
     srv = ThreadingHTTPServer(('0.0.0.0', port), Handler)
     print(f'玩转A股 · 个股推荐/诊断程序已启动： http://0.0.0.0:{port}（局域网访问 http://<本机IP>:{port}）')
     srv.serve_forever()

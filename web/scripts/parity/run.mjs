@@ -82,8 +82,8 @@ const QUERIES = ['600519', '00700', '002156', '920110', '茅台', '腾讯控股'
  * single failed fetch on either side turns into a phantom diff. Retry a mismatching case a
  * few times and only report it if it keeps diverging — a real code difference is stable.
  */
-const ATTEMPTS = 3
-const RETRY_MS = 20_000
+const ATTEMPTS = 1
+const RETRY_MS = 0
 
 /**
  * Before trusting any diff, prove Eastmoney push2 answers at all. When it is unreachable one
@@ -152,6 +152,7 @@ async function main() {
       await new Promise(done => setTimeout(done, RETRY_MS))
     }
     rows.push({ kind, input, diffs })
+    console.log(`${diffs.length ? 'DIFF' : 'ok  '} ${kind.padEnd(10)} ${input} ${diffs.length ? '(' + diffs.length + ')' : ''}`)
   }
 
   for (const q of QUERIES) {

@@ -161,7 +161,7 @@ export async function diagnose(input: string | DiagnoseInput, deps: DiagnosisDep
     industry = e.industry || ''
     if (!industry) {
       const industryF10 = await deps.f10.industry(code)
-      industry = industryF10.industry_short || industryF10.industry3 || '（未获取）'
+      industry = industryF10.industry3 || industryF10.industry_short || '（未获取）'
     }
   }
 

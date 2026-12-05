@@ -2,6 +2,7 @@ import { F10_REFERER, HttpClient, floatOrNull, object, quoteParam, rows, str, tr
 import { secucodeOf } from './security-id'
 
 const BASE = F10_REFERER + 'PC_HSF10/'
+const DEFAULT_TDX_BASE = 'http://127.0.0.1:9010'
 const F10_OPTS = { referer: F10_REFERER, timeoutMs: 8000 } as const
 
 export interface IndustryData {
@@ -47,9 +48,17 @@ export interface Shareholders {
 }
 
 export class F10 {
-  constructor(private readonly http: HttpClient) {}
+  private readonly tdxBase: string
+
+  constructor(private readonly http: HttpClient, tdxBase?: string) {
+    this.tdxBase = tdxBase || DEFAULT_TDX_BASE
+  }
 
   async industry(code: string): Promise<IndustryData> {
+    try {
+      const d = await this.http.json(this.tdxBase + '/industry?code=' + code) as { ok?: boolean; data?: IndustryData }
+      if (d?.ok && d.data?.industry_short) return d.data
+    } catch {}
     try {
       const prefix = /^[489]/.test(code) ? 'BJ' : code.startsWith('6') ? 'SH' : 'SZ'
       const data = object(await this.http.json(BASE + 'CompanySurvey/PageAjax?code=' + prefix + code, { referer: F10_REFERER, gzip: true }))
