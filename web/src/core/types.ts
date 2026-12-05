@@ -56,6 +56,8 @@ export interface HongKongQuote extends QuoteBase {
   volume: number | null
   code: string
   market: 'hk'
+  pe?: number | null
+  total_mv?: number | null
 }
 export type Quote = SinaQuote | EastmoneyQuote | HongKongQuote
 
@@ -118,7 +120,7 @@ export interface DiagnosisSuccess {
   name: string
   deep: boolean
   kb_mode: 'local' | 'dynamic' | 'fallback'
-  resolve: ResolveSource
+  resolve: ResolveSource | string
   matched: string
   quote: Quote | null
   extra: DiagnosisExtra

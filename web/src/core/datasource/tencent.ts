@@ -38,6 +38,8 @@ export class Tencent {
         high: high > 0 ? high : price, low: low > 0 ? low : price,
         volume: f[6] ? requireFloat(f[6]) : null,
         amount: null, date: '', time: '', chg, chg_pct: chg / prev_close * 100,
+        pe: f[39] ? requireFloat(f[39]) || null : null,
+        total_mv: f[45] ? requireFloat(f[45]) * 1e8 || null : null,
       }
     } catch {
       return null

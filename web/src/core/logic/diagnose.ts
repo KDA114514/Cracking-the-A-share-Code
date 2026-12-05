@@ -143,18 +143,33 @@ export async function diagnose(input: string | DiagnoseInput, deps: DiagnosisDep
     ok: false,
     msg: `未能识别「${text}」。可输入股票名称、6 位 A 股代码或 5 位港股代码（如 腾讯控股 / 00700）。`,
   }
-  const { code, matched, source, market: stockMarket } = resolved
-  const isHk = stockMarket === 'hk'
+  let { code, matched } = resolved
+  let source: string = resolved.source
+  const isHk = resolved.market === 'hk'
   let q: Quote | null, e: EastmoneyMeta, t: TencentMetrics, industry: string
   if (isHk) {
     q = await deps.tencent.hkStock(code)
     e = await deps.eastmoney.stock(code, true)
     t = { turnover: e.turnover }
-    industry = e.industry || hkIndustryOf(q?.name || matched || code)
+    industry = hkIndustryOf(q?.name || matched || code) || e.industry || '港股'
     if (q && e.amount != null) q.amount = e.amount
+    if (!e.pe && q?.pe) e.pe = q.pe
+    if (!e.total_mv && q?.total_mv) e.total_mv = q.total_mv
   } else {
     if (!validCode(code)) return { ok: false, msg: `解析到的代码 ${code} 不是有效的 6 位 A 股代码。` }
     q = await deps.sina.stock(code)
+    if (!q || (q.price || 0) <= 0) {
+      const legacyName = q?.name || ''
+      if (legacyName) {
+        const moved = await deps.resolver.resolve(legacyName)
+        if (moved && moved.market === 'a' && moved.code !== code) {
+          code = moved.code
+          matched = moved.matched || matched
+          source = `${source}（${moved.source}）`
+          q = await deps.sina.stock(code)
+        }
+      }
+    }
     if (!q || (q.price || 0) <= 0) q = await deps.eastmoney.quote(code)
     e = await deps.eastmoney.stock(code)
     t = await deps.tencent.stock(code)
@@ -166,6 +181,9 @@ export async function diagnose(input: string | DiagnoseInput, deps: DiagnosisDep
   }
 
   const local = STOCK_KB[code]
+  if (!q || (q.price || 0) <= 0) {
+    return { ok: false, msg: `${code} 未查到有效行情。请确认是 A 股个股代码（6 位；688 科创板、4/8/9 北交所），ETF/基金/债券不支持诊断。` }
+  }
   const rawName = q?.name || matched || e.name || local?.name || code
   const name = trim(rawName.replace(/[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$/, '')) || rawName
   const total_mv = (e.total_mv || t.total_mv) ?? null
