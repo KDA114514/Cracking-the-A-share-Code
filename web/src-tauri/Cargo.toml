@@ -1,6 +1,6 @@
 [package]
 name = "stock-diagnose-desktop"
-version = "0.1.0"
+version = "0.1.2"
 description = "玩转A股 · 个股推荐 / 诊断系统桌面壳"
 authors = ["玩转A股"]
 license = ""
