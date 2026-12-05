@@ -104,9 +104,12 @@ def em_suggest_multi(keyword, count=20):
             name = (it.get('Name') or '').strip()
             if not name or cls in noise:
                 continue
-            if not is_stock_code(code):
+            if is_stock_code(code):
+                key = ('a', code)
+            elif cls == 'HK' and re.fullmatch(r'0\d{4}', code.zfill(5)):
+                key = ('hk', code.zfill(5))
+            else:
                 continue
-            key = ('a', code)
             if key in seen:
                 continue
             seen.add(key)
@@ -225,9 +228,11 @@ def hk_stock(code):
         high = fnum(33) or price
         low = fnum(34) or price
         chg = price - prev
+        stamp = (f[30] or '').strip().replace('/', '-')
+        q_date, _, q_time = stamp.partition(' ')
         return {'name': f[1], 'code': c, 'market': 'hk', 'price': price, 'prev_close': prev,
                 'open': fnum(5) or price, 'high': high, 'low': low,
-                'volume': fnum(6), 'amount': None, 'date': '', 'time': '',
+                'volume': fnum(6), 'amount': None, 'date': q_date, 'time': q_time,
                 'chg': chg, 'chg_pct': chg / prev * 100,
                 'pe': fnum(39) or None, 'total_mv': (fnum(45) * 1e8) or None}
     except Exception:
@@ -275,6 +280,9 @@ def resolve_code(text):
     for it in cands:
         if it['market'] == 'a':
             return (it['code'], it['name'], '东方财富在线检索', 'a')
+    for it in cands:
+        if it['market'] == 'hk':
+            return (it['code'], it['name'], '东方财富在线检索', 'hk')
     return None
 
 
@@ -743,7 +751,8 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
         'market': market,
         'market_env': {'date': env_date, 'style': env_style, 'note': market_note,
                        'hot': hot, 'cold': cold, 'sector_src': sec_src},
-        'asof': '港股实时行情（最新）',
+        'asof': (f"{q['date']} {q['time']}" if q.get('date') and q.get('time')
+                 else '港股实时行情（最新）'),
         'kb_sources': kb.get('sources', []),
     }
 

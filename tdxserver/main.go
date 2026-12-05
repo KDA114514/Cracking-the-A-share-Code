@@ -72,9 +72,31 @@ func nameOf(code string) string {
 	return nameCache[code]
 }
 
-func quoteTime() (string, string) {
-	now := time.Now()
-	return now.Format("2006-01-02"), now.Format("15:04:05")
+func barStamp(items []tdx.KlineItem) (string, string) {
+	if len(items) == 0 {
+		return "", ""
+	}
+	t, err := time.Parse(time.RFC3339, items[len(items)-1].Time)
+	if err != nil {
+		return "", ""
+	}
+	return t.Format("2006-01-02"), t.Format("15:04:05")
+}
+
+func stockStamp(code string) (string, string) {
+	items, err := tdx.GetKline(code, tdx.KlineMinute, 0, 1)
+	if err != nil {
+		return "", ""
+	}
+	return barStamp(items)
+}
+
+func indexStamp(code string) (string, string) {
+	items, err := tdx.GetIndexKline(code, tdx.KlineMinute, 0, 1)
+	if err != nil {
+		return "", ""
+	}
+	return barStamp(items)
 }
 
 var indexNames = map[string]string{
@@ -149,7 +171,7 @@ func handleStock(w http.ResponseWriter, r *http.Request) {
 	if prev > 0 {
 		chgPct = chg / prev * 100
 	}
-	qDate, qTime := quoteTime()
+	qDate, qTime := stockStamp(code)
 	out := map[string]any{
 		"name": nameOf(code), "code": code, "market": marketOf(code),
 		"price": price, "prev_close": prev, "open": q.Open,
@@ -228,7 +250,7 @@ func handleIndexQuote(w http.ResponseWriter, r *http.Request) {
 		if prev > 0 {
 			chgPct = chg / prev * 100
 		}
-		qDate, qTime := quoteTime()
+		qDate, qTime := indexStamp(q.Code)
 		out = append(out, map[string]any{
 			"code": q.Code, "name": indexName(q.Code), "market": q.Exchange,
 			"price": price, "prev_close": prev, "chg": chg, "chg_pct": chgPct,
