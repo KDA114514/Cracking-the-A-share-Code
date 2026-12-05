@@ -6,7 +6,6 @@ import (
 
 type QueueFuncHandler func(ctx context.Context, no int, num int)
 
-// QueueFunc 协程数量控制
 type QueueFunc struct {
 	e *Entity[QueueFuncHandler]
 }

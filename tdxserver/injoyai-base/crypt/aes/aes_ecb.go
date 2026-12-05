@@ -7,9 +7,7 @@ import (
 	"github.com/injoyai/base/types"
 )
 
-//========================================EncryptECB========================================
 
-// EncryptECB NoPadding
 func EncryptECB(bs, key []byte) (types.Bytes, error) {
 	return encryptECB(bs, key)
 }
@@ -34,9 +32,7 @@ func EncryptECBBase64(bs, key []byte) (string, error) {
 	return x.Base64(), err
 }
 
-//========================================DecryptECB========================================
 
-// DecryptECB NoPadding
 func DecryptECB(bs, key []byte) (types.Bytes, error) {
 	return decryptECB(bs, key)
 }
@@ -61,9 +57,7 @@ func DecryptECBBase64(bs, key []byte) (string, error) {
 	return x.Base64(), err
 }
 
-//========================================inside========================================
 
-// encryptECB NoPadding
 func encryptECB(bs, key []byte) (types.Bytes, error) {
 	block, err := aes.NewCipher(crypt.DealLength(key, 16))
 	if err != nil {
@@ -83,7 +77,6 @@ func encryptECB(bs, key []byte) (types.Bytes, error) {
 	return dst, nil
 }
 
-// decryptECB NoPadding
 func decryptECB(bs, key []byte) (types.Bytes, error) {
 	block, err := aes.NewCipher(crypt.DealLength(key, 16))
 	if err != nil {

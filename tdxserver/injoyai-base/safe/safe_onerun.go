@@ -7,10 +7,6 @@ import (
 	"sync/atomic"
 )
 
-/*
-OneRun
-最多只有一个在运行,需要等待上一个结束
-*/
 type OneRun interface {
 	Run(ctx context.Context) error
 	Running() bool
@@ -49,7 +45,6 @@ func (this *oneRun) Run(ctx context.Context) (err error) {
 		this.cancel()
 	}
 	if this.done != nil {
-		//等待上次结束
 		<-this.done
 		this.pool.Put(this.done)
 	}

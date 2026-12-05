@@ -8,7 +8,6 @@ import (
 	"testing"
 )
 
-// writeDayFile 造一份单条记录的通达信日线 .day 文件。
 func writeDayFile(t *testing.T, root, market, code string, amount float32) {
 	t.Helper()
 	dir := filepath.Join(root, "vipdoc", market, "lday")
@@ -28,8 +27,6 @@ func writeDayFile(t *testing.T, root, market, code string, amount float32) {
 	}
 }
 
-// B 股与 ETF 共用 divisor=1000，但成交额 /100 只适用于基金。
-// 修前用 divisor==1000 反推品类，900xxx/200xxx 的 Amount 恒被缩小 100 倍。
 func TestReadDayFileBShareAmountNotDividedBy100(t *testing.T) {
 	root := t.TempDir()
 	writeDayFile(t, root, "sh", "900901", 12345)
@@ -65,9 +62,7 @@ func TestReadDayFileETFAmountDividedBy100(t *testing.T) {
 	}
 }
 
-// TestDayPriceDivisorCoversETFAndLOFSegments ETF/LOF 的 divisor 都应为 1000。
 func TestDayPriceDivisorCoversETFAndLOFSegments(t *testing.T) {
-	// ETF 段
 	for _, c := range []string{
 		"510050", "520500", "526000", "530000", "551000",
 		"563000", "581000", "588000", "589000", "159001",
@@ -76,19 +71,16 @@ func TestDayPriceDivisorCoversETFAndLOFSegments(t *testing.T) {
 			t.Errorf("ETF %s divisor = %v, want 1000（否则价格放大 10 倍）", c, got)
 		}
 	}
-	// LOF / 封闭式 / 分级基金：不是 ETF，但 .day 同样是 ÷1000 口径
 	for _, c := range []string{"500001", "501000", "590001", "160105", "150019"} {
 		if got := DayPriceDivisor(c); got != 1000 {
 			t.Errorf("基金 %s divisor = %v, want 1000", c, got)
 		}
 	}
-	// B 股：÷1000 但成交额不 /100（由 isETF 分支单独处理）
 	for _, c := range []string{"900901", "200011"} {
 		if got := DayPriceDivisor(c); got != 1000 {
 			t.Errorf("B 股 %s divisor = %v, want 1000", c, got)
 		}
 	}
-	// A 股（含科创板/创业板/北交所）：÷100
 	for _, c := range []string{"600519", "000001", "300750", "688111", "832000"} {
 		if got := DayPriceDivisor(c); got != 100 {
 			t.Errorf("A 股 %s divisor = %v, want 100", c, got)

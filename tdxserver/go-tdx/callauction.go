@@ -1,4 +1,3 @@
-// 通达信集合竞价数据处理
 package tdxsource
 
 import (
@@ -7,7 +6,6 @@ import (
 	inx "github.com/stock-analysis/tdxlib"
 )
 
-// CallAuctionItem 集合竞价数据点
 type CallAuctionItem struct {
 	Time      string  `json:"time"`
 	Price     float64 `json:"price"`
@@ -16,7 +14,6 @@ type CallAuctionItem struct {
 	Flag      int8    `json:"flag"`
 }
 
-// GetCallAuction 获取集合竞价数据
 func GetCallAuction(code string) ([]CallAuctionItem, error) {
 	p, err := GetPool()
 	if err != nil {

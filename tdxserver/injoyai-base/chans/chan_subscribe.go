@@ -9,10 +9,6 @@ func NewSubscribe[K comparable, V any]() *Subscribe[K, V] {
 	return &Subscribe[K, V]{m: map[K][]*Safe[V]{}}
 }
 
-/*
-Subscribe
-订阅
-*/
 type Subscribe[K comparable, V any] struct {
 	m    map[K][]*Safe[V]
 	mu   sync.RWMutex

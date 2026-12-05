@@ -1,4 +1,3 @@
-// 财务信息封装 — 流通股本/总股本/行业/地域/财务指标（TypeFinance 协议）
 package tdxsource
 
 import (
@@ -7,37 +6,34 @@ import (
 	"github.com/stock-analysis/tdxlib/protocol"
 )
 
-// FinanceItem 个股财务/基本面信息
 type FinanceItem struct {
 	Code               string  `json:"code"`
 	Name               string  `json:"name,omitempty"`
-	LiuTongGuBen       float64 `json:"流通股本"` // 流通股本(股)
+	LiuTongGuBen       float64 `json:"流通股本"`
 	Province           uint16  `json:"地域码"`
 	Industry           uint16  `json:"行业码"`
-	UpdatedDate        string  `json:"更新日期"` // YYYYMMDD
-	IPODate            string  `json:"上市日期"` // YYYYMMDD
-	ZongGuBen          float64 `json:"总股本"`  // 总股本(股)
-	ZongZiChan         float64 `json:"总资产"`  // 总资产(元)
-	LiuDongZiChan      float64 `json:"流动资产"` // 流动资产(元)
-	GuDingZiChan       float64 `json:"固定资产"` // 固定资产(元)
-	WuXingZiChan       float64 `json:"无形资产"` // 无形资产(元)
+	UpdatedDate        string  `json:"更新日期"`
+	IPODate            string  `json:"上市日期"`
+	ZongGuBen          float64 `json:"总股本"`
+	ZongZiChan         float64 `json:"总资产"`
+	LiuDongZiChan      float64 `json:"流动资产"`
+	GuDingZiChan       float64 `json:"固定资产"`
+	WuXingZiChan       float64 `json:"无形资产"`
 	GuDongRenShu       float64 `json:"股东户数"`
-	LiuDongFuZhai      float64 `json:"流动负债"`  // 流动负债(元)
-	ChangQiFuZhai      float64 `json:"长期负债"`  // 长期负债(元)
-	ZiBenGongJiJin     float64 `json:"资本公积金"` // 资本公积金(元)
-	JingZiChan         float64 `json:"净资产"`   // 净资产(元)
-	ZhuYingShouRu      float64 `json:"主营收入"`  // 主营收入(元)
-	ZhuYingLiRun       float64 `json:"主营利润"`  // 主营利润(元)
-	YingYeLiRun        float64 `json:"营业利润"`  // 营业利润(元)
-	TouZiShouYi        float64 `json:"投资收益"`  // 投资收益(元)
-	JingYingXianJinLiu float64 `json:"经营现金流"` // 经营现金流(元)
-	LiRunZongHe        float64 `json:"利润总额"`  // 利润总额(元)
-	JingLiRun          float64 `json:"净利润"`   // 净利润(元)
-	WeiFenLiRun        float64 `json:"未分配利润"` // 未分配利润(元)
+	LiuDongFuZhai      float64 `json:"流动负债"`
+	ChangQiFuZhai      float64 `json:"长期负债"`
+	ZiBenGongJiJin     float64 `json:"资本公积金"`
+	JingZiChan         float64 `json:"净资产"`
+	ZhuYingShouRu      float64 `json:"主营收入"`
+	ZhuYingLiRun       float64 `json:"主营利润"`
+	YingYeLiRun        float64 `json:"营业利润"`
+	TouZiShouYi        float64 `json:"投资收益"`
+	JingYingXianJinLiu float64 `json:"经营现金流"`
+	LiRunZongHe        float64 `json:"利润总额"`
+	JingLiRun          float64 `json:"净利润"`
+	WeiFenLiRun        float64 `json:"未分配利润"`
 }
 
-// GetFinance 获取单只股票财务信息
-// code: 6 位股票代码（自动识别市场前缀）
 func GetFinance(code string) (*FinanceItem, error) {
 	p, err := GetPool()
 	if err != nil {
@@ -56,7 +52,6 @@ func GetFinance(code string) (*FinanceItem, error) {
 	return item, err
 }
 
-// BatchGetFinance 批量获取财务信息
 func BatchGetFinance(codes []string) ([]*FinanceItem, error) {
 	p, err := GetPool()
 	if err != nil {
@@ -79,7 +74,6 @@ func BatchGetFinance(codes []string) ([]*FinanceItem, error) {
 	return items, err
 }
 
-// codeToMarket 将股票代码转为 Exchange（0深 1沪 2京）。
 func codeToMarket(code string) protocol.Exchange {
 	switch MarketOf(CleanCode(code)) {
 	case "SH":
@@ -87,7 +81,7 @@ func codeToMarket(code string) protocol.Exchange {
 	case "BJ":
 		return protocol.ExchangeBJ
 	}
-	return protocol.ExchangeSZ // 深市 + 段位表不认识的码（与原行为一致）
+	return protocol.ExchangeSZ
 }
 
 func toFinanceItem(raw *protocol.FinanceInfo) *FinanceItem {
@@ -127,7 +121,6 @@ func toFinanceItem(raw *protocol.FinanceInfo) *FinanceItem {
 	}
 }
 
-// errMutex 简易错误收集器
 type errMutex struct {
 	errs []error
 }

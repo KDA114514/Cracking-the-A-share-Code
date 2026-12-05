@@ -1,4 +1,3 @@
-// 当日分时数据模型 — 请求并解码当日分时（MinuteResp/PriceNumber: 时间/价格/成交量）。
 package protocol
 
 import (
@@ -47,14 +46,13 @@ func (m *minute) Decode(bs []byte) (*MinuteResp, error) {
 	resp := &MinuteResp{
 		Count: Uint16(bs[:2]),
 	}
-	//2-6字节是啥?
 	bs = bs[6:]
 	price := Price(0)
 
 	t := time.Date(0, 0, 0, 9, 0, 0, 0, time.Local)
 	for i := uint16(0); i < resp.Count; i++ {
 		bs, price = GetPrice(bs)
-		bs, _ = CutInt(bs) //这个是什么
+		bs, _ = CutInt(bs)
 		var number int
 		bs, number = CutInt(bs)
 		if i == 120 {

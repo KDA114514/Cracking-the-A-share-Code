@@ -1,8 +1,3 @@
-// 通达信盘后统计数据封装
-//
-// 数据源: 通达信网络数据源（通过 block 协议下载 tdxstat.cfg / tdxstat2.cfg）
-// 可直接从 zhb.zip 中提取，也可以通过 block 协议直接下载各 cfg 文件
-// 无需浏览器，零 CDP 依赖
 package tdxsource
 
 import (
@@ -12,41 +7,36 @@ import (
 	"github.com/stock-analysis/tdxlib/protocol"
 )
 
-// ---------------------------- 数据类型 ----------------------------
 
-// StockStatItem 个股综合统计指标（来自 tdxstat.cfg）
 type StockStatItem struct {
 	Market    uint8   `json:"market"`
 	Code      string  `json:"code"`
 	Date      string  `json:"date"`
-	PETTM     float64 `json:"pe_ttm"`     // 市盈率(TTM)
-	TrendDays int     `json:"trend_days"` // 连涨连跌天数
-	ChangePct float64 `json:"change_pct"` // 涨跌幅%
-	PEStatic  float64 `json:"pe_static"`  // 静态市盈率
-	DivYield  float64 `json:"div_yield"`  // 股息率%
-	Chg5      float64 `json:"chg_5"`      // 5日涨跌幅%
-	Chg10     float64 `json:"chg_10"`     // 10日涨跌幅%
-	Chg20     float64 `json:"chg_20"`     // 20日涨跌幅%
-	Chg60     float64 `json:"chg_60"`     // 60日涨跌幅%
-	ChgYTD    float64 `json:"chg_ytd"`    // 年初至今涨跌幅%
+	PETTM     float64 `json:"pe_ttm"`
+	TrendDays int     `json:"trend_days"`
+	ChangePct float64 `json:"change_pct"`
+	PEStatic  float64 `json:"pe_static"`
+	DivYield  float64 `json:"div_yield"`
+	Chg5      float64 `json:"chg_5"`
+	Chg10     float64 `json:"chg_10"`
+	Chg20     float64 `json:"chg_20"`
+	Chg60     float64 `json:"chg_60"`
+	ChgYTD    float64 `json:"chg_ytd"`
 }
 
-// StockStat2Item 个股资金流向 + 板块归属（来自 tdxstat2.cfg）
 type StockStat2Item struct {
 	Market     uint8   `json:"market"`
 	Code       string  `json:"code"`
 	Date       string  `json:"date"`
-	BlockIndex string  `json:"block_index"` // 所属板块指数代码
-	Amount     float64 `json:"amount"`      // 今日成交额(万元)
-	AmountPrev float64 `json:"amount_prev"` // 昨日成交额(万元)
-	IPOPrice   float64 `json:"ipo_price"`   // IPO发行价
-	High52W    float64 `json:"high_52w"`    // 52周最高价
-	Low52W     float64 `json:"low_52w"`     // 52周最低价
+	BlockIndex string  `json:"block_index"`
+	Amount     float64 `json:"amount"`
+	AmountPrev float64 `json:"amount_prev"`
+	IPOPrice   float64 `json:"ipo_price"`
+	High52W    float64 `json:"high_52w"`
+	Low52W     float64 `json:"low_52w"`
 }
 
-// ---------------------------- API 函数 ----------------------------
 
-// GetStockStats 获取个股综合统计指标（tdxstat.cfg）
 func GetStockStats() ([]StockStatItem, error) {
 	data, err := downloadStatFile(protocol.FileTdxStat)
 	if err != nil {
@@ -75,7 +65,6 @@ func GetStockStats() ([]StockStatItem, error) {
 	return items, nil
 }
 
-// GetStockStats2 获取个股资金流向 + 板块归属（tdxstat2.cfg）
 func GetStockStats2() ([]StockStat2Item, error) {
 	data, err := downloadStatFile(protocol.FileTdxStat2)
 	if err != nil {
@@ -100,8 +89,6 @@ func GetStockStats2() ([]StockStat2Item, error) {
 	return items, nil
 }
 
-// GetStockBlockIndexMap 获取股票代码→板块指数代码映射
-// 相当于 block_*.dat 的反向映射，无需名称匹配
 func GetStockBlockIndexMap() (map[string]string, error) {
 	stats, err := GetStockStats2()
 	if err != nil {
@@ -116,7 +103,6 @@ func GetStockBlockIndexMap() (map[string]string, error) {
 	return m, nil
 }
 
-// GetXgsg 获取新股申购信息
 func GetXgsg() ([]*protocol.TdxXgsg, error) {
 	data, err := downloadStatFile(protocol.FileXgsg)
 	if err != nil {
@@ -125,15 +111,12 @@ func GetXgsg() ([]*protocol.TdxXgsg, error) {
 	return protocol.ParseXgsg(data), nil
 }
 
-// downloadStatFile 尝试直接下载统计文件，失败时从 zhb.zip 中提取
 func downloadStatFile(filename string) ([]byte, error) {
-	// 策略1: 直接通过 block 协议下载
 	data, err := downloadBlockFile(filename)
 	if err == nil && len(data) > 0 {
 		return data, nil
 	}
 
-	// 策略2: 从 zhb.zip 中提取
 	log.Printf("[Stat] 直接下载 %s 失败(%v)，尝试从 zhb.zip 提取", filename, err)
 	zhb, e := downloadZHB()
 	if e != nil {

@@ -8,7 +8,6 @@ import (
 	"github.com/injoyai/base/types"
 )
 
-//========================================Sha1========================================
 
 func Encrypt1(bs []byte) types.Bytes  { return crypt.New(sha1.New()).Encrypt(bs) }
 func Encrypt1Bytes(bs []byte) []byte  { return Encrypt1(bs).Bytes() }
@@ -23,7 +22,6 @@ func Hmac1HEX(data, secret []byte) string       { return Hmac1(data, secret).HEX
 func Hmac1Base64(data, secret []byte) string    { return Hmac1(data, secret).Base64() }
 func Hmac1HEXBase64(data, secret []byte) string { return Hmac1(data, secret).HEXBase64() }
 
-//========================================Sha256========================================
 
 func Encrypt256(bs []byte) types.Bytes  { return crypt.New(sha256.New()).Encrypt(bs) }
 func Encrypt256Bytes(bs []byte) []byte  { return Encrypt256(bs).Bytes() }
@@ -38,7 +36,6 @@ func Hmac256HEX(data, secret []byte) string       { return Hmac256(data, secret)
 func Hmac256Base64(data, secret []byte) string    { return Hmac256(data, secret).Base64() }
 func Hmac256HEXBase64(data, secret []byte) string { return Hmac256(data, secret).HEXBase64() }
 
-//========================================Sha512========================================
 
 func Encrypt512(bs []byte) types.Bytes  { return crypt.New(sha512.New()).Encrypt(bs) }
 func Encrypt512Bytes(bs []byte) []byte  { return Encrypt512(bs).Bytes() }

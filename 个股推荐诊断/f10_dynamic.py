@@ -78,7 +78,6 @@ def f10_business(code):
         dates = [z.get('REPORT_DATE') for z in zygcfx if z.get('REPORT_DATE')]
         latest = max(dates) if dates else None
         cur = [z for z in zygcfx if z.get('REPORT_DATE') == latest] if latest else zygcfx
-        # 只取「按产品/业务」分类（MAINOP_TYPE=='2'），排除行业大类('1')与地区('3')
         biz = [z for z in cur if str(z.get('MAINOP_TYPE')) == '2'] or \
               [z for z in cur if str(z.get('MAINOP_TYPE')) == '1'] or cur
         seen = {}
@@ -136,11 +135,11 @@ def f10_shareholder(code):
     holders = []
     for r in sdgd:
         nm = r.get('HOLDER_NAME') or ''
-        if '香港中央结算' in nm or 'HKSCC' in nm.upper():  # H 股托管 / 陆股通通道，非真实法人股东
+        if '香港中央结算' in nm or 'HKSCC' in nm.upper():
             continue
         holders.append({
             'name': nm,
-            'ratio': r.get('HOLD_NUM_RATIO'),       # 已是百分数
+            'ratio': r.get('HOLD_NUM_RATIO'),
             'rank': r.get('HOLDER_RANK'),
             'change': r.get('CHANGE_RATIO'),
         })

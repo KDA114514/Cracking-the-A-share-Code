@@ -5,7 +5,6 @@ import (
 	"compress/gzip"
 )
 
-// EncodeGzip 压缩字节
 func EncodeGzip(input []byte) ([]byte, error) {
 	buf := bytes.NewBuffer(nil)
 	gzipWriter := gzip.NewWriter(buf)
@@ -14,7 +13,6 @@ func EncodeGzip(input []byte) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
-// DecodeGzip 解压字节
 func DecodeGzip(input []byte) ([]byte, error) {
 	reader := bytes.NewReader(input)
 	gzipReader, err := gzip.NewReader(reader)

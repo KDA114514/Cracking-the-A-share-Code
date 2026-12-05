@@ -5,11 +5,7 @@ import (
 	"github.com/injoyai/base/crypt"
 )
 
-//========================================md5========================================
 
-// Encrypt
-// md5加密,默认hex
-// 000000,加密后为670b14728ad9902aecba32e22fa4f6bd
 func Encrypt(s string) string       { return encrypt().EncryptHEX([]byte(s)) }
 func EncryptBytes(s string) []byte  { return encrypt().EncryptBytes([]byte(s)) }
 func EncryptString(s string) string { return encrypt().EncryptString([]byte(s)) }
@@ -17,7 +13,6 @@ func EncryptHEX(s string) string    { return encrypt().EncryptHEX([]byte(s)) }
 func EncryptBase64(s string) string { return encrypt().EncryptBase64([]byte(s)) }
 func encrypt() *crypt.Entity        { return crypt.New(md5.New()) }
 
-//========================================hmac md5========================================
 
 func Hmac(s string, key string) string       { return hmac(key).EncryptHEX([]byte(s)) }
 func HmacBytes(s string, key string) []byte  { return hmac(key).EncryptBytes([]byte(s)) }

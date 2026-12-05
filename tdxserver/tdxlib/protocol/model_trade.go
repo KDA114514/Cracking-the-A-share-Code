@@ -1,4 +1,3 @@
-// 当日分笔成交模型 — Trade 含时间/价格/成交量/买卖方向（Status 0买 1卖 2中性）。
 package protocol
 
 import (
@@ -15,13 +14,12 @@ type TradeResp struct {
 	List  Trades
 }
 
-// Trade 分时成交, 时间没有到秒，客户端上也没有,东方客户端能显示秒
 type Trade struct {
-	Time   time.Time //时间, 09:30
-	Price  Price     //价格
-	Volume int       //成交量,手
-	Status int       //0是买，1是卖，2中性/汇总 中途也可能出现2,例20241115(sz000001)的14:56
-	Number int       //单数,历史数据该字段无效
+	Time   time.Time
+	Price  Price
+	Volume int
+	Status int
+	Number int
 }
 
 func (t *Trade) String() string {
@@ -29,7 +27,6 @@ func (t *Trade) String() string {
 		t.Time, t.Price, t.Amount(), t.Volume, t.Number, t.StatusString())
 }
 
-// Amount 成交额
 func (t *Trade) Amount() Price {
 	return t.Price * Price(t.Volume*100)
 }
@@ -45,22 +42,18 @@ func (t *Trade) StatusString() string {
 	}
 }
 
-// AvgVolume 平均每单成交量
 func (t *Trade) AvgVolume() float64 {
 	return float64(t.Volume) / float64(t.Number)
 }
 
-// AvgPrice 平均每单成交金额
 func (t *Trade) AvgPrice() Price {
 	return Price(t.AvgVolume() * float64(t.Price) * 100)
 }
 
-// IsBuy 是否是买单
 func (t *Trade) IsBuy() bool {
 	return t.Status == 0
 }
 
-// IsSell 是否是卖单
 func (t *Trade) IsSell() bool {
 	return t.Status == 1
 }
@@ -105,12 +98,12 @@ func (trade) Decode(bs []byte, c TradeCache) (*TradeResp, error) {
 		mt := &Trade{Time: t}
 		var sub Price
 		bs, sub = GetPrice(bs[2:])
-		lastPrice += sub * 10 //把分转换成厘
+		lastPrice += sub * 10
 		mt.Price = lastPrice / basePrice(c.Code)
 		bs, mt.Volume = CutInt(bs)
 		bs, mt.Number = CutInt(bs)
 		bs, mt.Status = CutInt(bs)
-		bs, _ = CutInt(bs) //这个得到的是0，不知道是啥
+		bs, _ = CutInt(bs)
 		resp.List = append(resp.List, mt)
 	}
 
@@ -119,37 +112,30 @@ func (trade) Decode(bs []byte, c TradeCache) (*TradeResp, error) {
 
 type Trades []*Trade
 
-// Volume2 内(主动卖)外(主动买)盘成交量,不准确,能用
 func (tr Trades) Volume2() (sell int64, buy int64) {
 	for _, v := range tr {
 		switch v.Status {
-		case 0: //买
+		case 0:
 			buy += int64(v.Volume) * 100
-		case 1: //卖
+		case 1:
 			sell += int64(v.Volume) * 100
 		}
 	}
 	return
 }
 
-// Klines 合并分时成交成k线
 func (tr Trades) Klines() Klines {
-	//按天分割
 	m := make(types.SortMap[int64, Trades])
 	for _, v := range tr {
-		//获取当天零点的时间戳
 		unix := time.Date(v.Time.Year(), v.Time.Month(), v.Time.Day(), 0, 0, 0, 0, v.Time.Location()).Unix()
 		m[unix] = append(m[unix], v)
 	}
 
-	//按天排序
 	mKline := types.SortMap[int64, Klines]{}
 	for date, v := range m {
-		//生成一分钟k线
 		t := time.Unix(date, 0)
 		mKline[date] = v.klinesForDay(t)
 	}
-	//按时间排序
 	lss := mKline.Sort()
 	ls := Klines{}
 	for _, v := range lss {
@@ -158,7 +144,6 @@ func (tr Trades) Klines() Klines {
 	return ls
 }
 
-// Kline 合并分时成交成1个k线,注意分时成交时间保持一致
 func (tr Trades) Kline(t time.Time, last Price) *Kline {
 	k := &Kline{
 		Time:  t,
@@ -192,26 +177,22 @@ func (tr Trades) Kline(t time.Time, last Price) *Kline {
 	return k
 }
 
-// kline1 生成一分钟k线,一天
 func (tr Trades) klinesForDay(date time.Time) Klines {
-	_929 := 569  //9:25 的分钟
-	_930 := 570  //9:30 的分钟
-	_1130 := 690 //11:30 的分钟
-	_1300 := 780 //13:00 的分钟
-	_1500 := 900 //15:00 的分钟
+	_929 := 569
+	_930 := 570
+	_1130 := 690
+	_1300 := 780
+	_1500 := 900
 	keys := []int(nil)
-	//早上
 	m := map[int]Trades{}
 	for i := 0; i <= 120; i++ {
 		keys = append(keys, _930+i)
 		m[_930+i] = []*Trade{}
 	}
-	//下午
 	for i := 1; i <= 120; i++ {
 		keys = append(keys, _1300+i)
 		m[_1300+i] = []*Trade{}
 	}
-	//获取开盘价,有可能前几分钟没有数据,先遍历一遍
 	var open Price
 	for _, v := range tr {
 		if v.Price > 0 {
@@ -219,7 +200,6 @@ func (tr Trades) klinesForDay(date time.Time) Klines {
 			break
 		}
 	}
-	//分组,按
 	for _, v := range tr {
 		ms := minutes(v.Time)
 		t := conv.Select(ms < _929, _929, ms)
@@ -228,7 +208,6 @@ func (tr Trades) klinesForDay(date time.Time) Klines {
 		t = conv.Select(t > _1500, _1500, t)
 		m[t] = append(m[t], v)
 	}
-	//合并
 	ls := []*Kline(nil)
 	for _, v := range keys {
 		k := m[v].Kline(time.Date(date.Year(), date.Month(), date.Day(), v/60, v%60, 0, 0, date.Location()), open)
@@ -238,13 +217,8 @@ func (tr Trades) klinesForDay(date time.Time) Klines {
 	return ls
 }
 
-/*
-
-
-
- */
 
 type TradeCache struct {
-	Date string //日期
-	Code string //计算倍数
+	Date string
+	Code string
 }

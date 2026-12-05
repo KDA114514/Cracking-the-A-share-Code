@@ -11,16 +11,14 @@ type Bit interface {
 	Set(key uint64, value bool) error
 }
 
-// NewBit 创建无锁 Bit map
 func NewBit() Bit {
 	return &bit{}
 }
 
 type bit struct {
-	m sync.Map // key: group(uint64), value: *uint64
+	m sync.Map
 }
 
-// Set 设置 key 的值
 func (b *bit) Set(key uint64, value bool) error {
 	group := key / 64
 	offset := key % 64
@@ -46,7 +44,6 @@ func (b *bit) Set(key uint64, value bool) error {
 	return nil
 }
 
-// Get 获取 key 的值
 func (b *bit) Get(key uint64) bool {
 	group := key / 64
 	offset := key % 64
@@ -59,7 +56,6 @@ func (b *bit) Get(key uint64) bool {
 	return atomic.LoadUint64(ptr)&(1<<offset) != 0
 }
 
-// Del 删除 key
 func (b *bit) Del(key uint64) {
 	offset := key % 64
 	group := key / 64
@@ -78,7 +74,6 @@ func (b *bit) Del(key uint64) {
 		}
 		if atomic.CompareAndSwapUint64(ptr, old, newVal) {
 			if newVal == 0 {
-				// 所有位都清零了，直接从 map 删除
 				b.m.Delete(group)
 			}
 			return

@@ -8,9 +8,9 @@ import (
 )
 
 type Dialer interface {
-	Dial(ctx context.Context) error //建立连接,例通过tcp连接到服务器
-	Run(ctx context.Context) error  //执行业务逻辑,例监听tcp服务的数据
-	io.Closer                       //关闭此次连接,这个可以不用,为了兼容多种情况
+	Dial(ctx context.Context) error
+	Run(ctx context.Context) error
+	io.Closer
 }
 
 func NewRerun() *Rerun {
@@ -54,7 +54,6 @@ func (this *Rerun) Run(r Dialer) error {
 				return ctx.Err()
 
 			default:
-				//等待连接成功
 				for retry := 0; ; {
 					select {
 					case <-ctx.Done():

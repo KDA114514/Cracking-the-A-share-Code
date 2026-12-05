@@ -22,12 +22,11 @@ func NewGeneric[K comparable]() *Generic[K] {
 
 type Timeout = Generic[any]
 
-// Generic 超时机制
 type Generic[K comparable] struct {
-	interval    time.Duration               //检查间隔
-	timeout     time.Duration               //超时时间
-	timeoutFunc func(key K) error           //超时执行的函数
-	m           *maps.Generic[K, time.Time] //
+	interval    time.Duration
+	timeout     time.Duration
+	timeoutFunc func(key K) error
+	m           *maps.Generic[K, time.Time]
 }
 
 func (this *Generic[K]) SetDealFunc(fn func(key K) error) *Generic[K] {
@@ -68,7 +67,6 @@ func (this *Generic[K]) Run(ctx context.Context) {
 							return true
 						}
 					}
-					//超时函数未设置,或者执行成功,则删除缓存
 					delKeys = append(delKeys, key)
 				}
 				return true

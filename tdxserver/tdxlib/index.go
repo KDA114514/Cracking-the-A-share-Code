@@ -1,10 +1,7 @@
-// 通达信客户端 — 指数 K 线请求方法（接口与个股 K 线一致，但解析方式不同故单独成组）。
-// 自 client.go 拆出（2026-08-15），纯搬家不改变行为。
 package tdx
 
 import "github.com/stock-analysis/tdxlib/protocol"
 
-// GetIndex 获取指数,接口是和k线一样的,但是解析不知道怎么区分(解析方式不一致),所以加一个方法
 func (cl *Client) GetIndex(Type uint8, code string, start, count uint16) (*protocol.KlineResp, error) {
 	code = protocol.AddPrefix(code)
 	f, err := protocol.MKline.Frame(Type, code, start, count)
@@ -18,7 +15,6 @@ func (cl *Client) GetIndex(Type uint8, code string, start, count uint16) (*proto
 	return result.(*protocol.KlineResp), nil
 }
 
-// GetIndexUntil 获取指数k线数据，通过多次请求来拼接,直到满足func返回true
 func (cl *Client) GetIndexUntil(Type uint8, code string, f func(k *protocol.Kline) bool) (*protocol.KlineResp, error) {
 	resp := &protocol.KlineResp{}
 	size := uint16(800)
@@ -50,7 +46,6 @@ func (cl *Client) GetIndexUntil(Type uint8, code string, f func(k *protocol.Klin
 	return resp, nil
 }
 
-// GetIndexAll 获取全部k线数据
 func (cl *Client) GetIndexAll(Type uint8, code string) (*protocol.KlineResp, error) {
 	return cl.GetIndexUntil(Type, code, func(k *protocol.Kline) bool { return false })
 }

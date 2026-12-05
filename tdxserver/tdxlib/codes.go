@@ -1,4 +1,3 @@
-// 股票代码管理 — ICodes 接口提供 Iter/Get 查询，支持 MySQL/SQLite 持久化与客户端拉取。
 package tdx
 
 import (
@@ -21,7 +20,6 @@ type (
 	DialCodesFunc func(c *Client) (ICodes, error)
 )
 
-// DefaultCodesSpec 代码表定时刷新 spec（cron 秒级：每天 01:09）
 const DefaultCodesSpec = "0 1 9 * * *"
 
 type ICodes interface {
@@ -36,7 +34,6 @@ type ICodes interface {
 	GetIndexCodes(limit ...int) []string
 }
 
-// DefaultCodes 增加单例,部分数据需要通过Codes里面的信息计算
 var DefaultCodes ICodes
 
 func WithCodesDB(d *db.DB) CodesOption {
@@ -98,14 +95,6 @@ func NewCodesSqlite(op ...CodesOption) (*Codes, error) {
 	return NewCodes(op...)
 }
 
-// NewCodes 创建股票代码管理器
-//
-// 建表 SQL（与 xorm 旧版兼容，含索引）：
-//   CREATE TABLE IF NOT EXISTS `codes` (`ID` INTEGER PRIMARY KEY AUTOINCREMENT, `Name` TEXT, `Code` TEXT, `Exchange` TEXT, `Multiple` INTEGER, `Decimal` INTEGER, `LastPrice` REAL, `EditDate` INTEGER, `InDate` INTEGER)
-//   CREATE INDEX IF NOT EXISTS `idx_codes_code` ON `codes` (`Code`)
-//   CREATE INDEX IF NOT EXISTS `idx_codes_exchange` ON `codes` (`Exchange`)
-//
-// 注意：原 xorm 的 `xorm:"updated"` / `xorm:"created"` 自动时间戳改由 SQL 层手动写入。
 func NewCodes(op ...CodesOption) (*Codes, error) {
 	cs := &Codes{
 		spec:      DefaultCodesSpec,
@@ -118,7 +107,6 @@ func NewCodes(op ...CodesOption) (*Codes, error) {
 
 	var err error
 
-	// 初始化连接
 	if cs.c == nil {
 		if cs.dialClient == nil {
 			cs.dialClient = func() (*Client, error) { return DialDefault() }
@@ -129,7 +117,6 @@ func NewCodes(op ...CodesOption) (*Codes, error) {
 		}
 	}
 
-	// 初始化数据库
 	if cs.db == nil {
 		if cs.dialDB == nil {
 			cs.dialDB = func() (*db.DB, error) { return db.NewSqlite(filepath.Join(DefaultDatabaseDir, "codes.db")) }
@@ -141,7 +128,6 @@ func NewCodes(op ...CodesOption) (*Codes, error) {
 		if _, err = cs.db.Exec("CREATE TABLE IF NOT EXISTS `codes` (`ID` INTEGER PRIMARY KEY AUTOINCREMENT, `Name` TEXT, `Code` TEXT, `Exchange` TEXT, `Multiple` INTEGER, `Decimal` INTEGER, `LastPrice` REAL, `EditDate` INTEGER, `InDate` INTEGER)"); err != nil {
 			return nil, err
 		}
-		// 创建索引（与 xorm 旧版 `xorm:"index"` tag 等价）
 		if _, err = cs.db.Exec("CREATE INDEX IF NOT EXISTS `idx_codes_code` ON `codes` (`Code`)"); err != nil {
 			return nil, err
 		}
@@ -154,7 +140,6 @@ func NewCodes(op ...CodesOption) (*Codes, error) {
 		return nil, err
 	}
 
-	// 立即/定时更新
 	err = NewTimer(cs.spec, cs.retry, cs)
 
 	return cs, err
@@ -163,15 +148,12 @@ func NewCodes(op ...CodesOption) (*Codes, error) {
 var _ ICodes = &Codes{}
 
 type Codes struct {
-	spec  string //定时规则
-	retry int    //重试次数
+	spec  string
+	retry int
 
 	dialDB     DialDBFunc
 	dialClient DialClientFunc
 
-	/*
-		内部字段
-	*/
 
 	c         *Client
 	db        *db.DB
@@ -190,14 +172,12 @@ func (c *Codes) Update() error {
 	return nil
 }
 
-// GetCodes 更新股票并返回结果
 func (c *Codes) update() ([]*CodeModel, error) {
 
 	if c.c == nil {
 		return nil, errors.New("client is nil")
 	}
 
-	//2. 查询数据库所有股票
 	rows, err := c.db.Query("SELECT `ID`, `Name`, `Code`, `Exchange`, `Multiple`, `Decimal`, `LastPrice`, `EditDate`, `InDate` FROM `codes`")
 	if err != nil {
 		return nil, err
@@ -216,7 +196,6 @@ func (c *Codes) update() ([]*CodeModel, error) {
 		return nil, err
 	}
 
-	//如果更新过,则不更新
 	updated, err := c.updated.Updated(c.updateKey)
 	if err == nil && updated {
 		return list, nil
@@ -227,7 +206,6 @@ func (c *Codes) update() ([]*CodeModel, error) {
 		mCode[v.FullCode()] = v
 	}
 
-	//3. 从服务器获取所有股票代码
 	insert := []*CodeModel(nil)
 	update := []*CodeModel(nil)
 	for _, exchange := range []protocol.Exchange{protocol.ExchangeSH, protocol.ExchangeSZ, protocol.ExchangeBJ} {
@@ -258,14 +236,12 @@ func (c *Codes) update() ([]*CodeModel, error) {
 
 	switch c.db.DBType() {
 	case "mysql":
-		// 1️⃣ 清空
 		if _, err := c.db.Exec("TRUNCATE TABLE `codes`"); err != nil {
 			return nil, err
 		}
 
 		data := append(insert, update...)
-		// 2️⃣ 直接批量插入
-		batchSize := 3000 // 8000(2m16s) 5000(43s) 3000(11s) 1000(59s)
+		batchSize := 3000
 		for i := 0; i < len(data); i += batchSize {
 			end := i + batchSize
 			if end > len(data) {
@@ -291,8 +267,7 @@ func (c *Codes) update() ([]*CodeModel, error) {
 				return nil, err
 			}
 		}
-	default: //"sqlite":
-		//4. 插入或者更新数据库
+	default:
 		err = c.db.Transaction(func(tx *sql.Tx) error {
 			for _, v := range mCode {
 				if _, err = tx.Exec("DELETE FROM `codes` WHERE `Exchange`=? AND `Code`=?", v.Exchange, v.Code); err != nil {
@@ -317,31 +292,26 @@ func (c *Codes) update() ([]*CodeModel, error) {
 		}
 	}
 
-	//更新时间
 	err = c.updated.Update(c.updateKey)
 	return list, err
 }
 
-/*
-
- */
 type CodeModel struct {
-	ID        int64   `json:"id"`        //主键
-	Name      string  `json:"name"`      //名称,有时候名称会变,例STxxx
-	Code      string  `json:"code"`      //代码
-	Exchange  string  `json:"exchange"`  //交易所
-	Multiple  uint16  `json:"multiple"`  //倍数
-	Decimal   int8    `json:"decimal"`   //小数位
-	LastPrice float64 `json:"lastPrice"` //昨收价格
-	EditDate  int64   `json:"editDate"`  //修改时间
-	InDate    int64   `json:"inDate"`    //创建时间
+	ID        int64   `json:"id"`
+	Name      string  `json:"name"`
+	Code      string  `json:"code"`
+	Exchange  string  `json:"exchange"`
+	Multiple  uint16  `json:"multiple"`
+	Decimal   int8    `json:"decimal"`
+	LastPrice float64 `json:"lastPrice"`
+	EditDate  int64   `json:"editDate"`
+	InDate    int64   `json:"inDate"`
 }
 
 func (*CodeModel) TableName() string {
 	return "codes"
 }
 
-// FullCode 获取完整代码 sz000001
 func (c *CodeModel) FullCode() string {
 	return c.Exchange + c.Code
 }
@@ -360,9 +330,6 @@ func (c CodeModels) Codes() []string {
 	return codes
 }
 
-/*
-
- */
 var _ ICodes = &CodesBase{}
 
 func NewCodesBase() *CodesBase {
@@ -403,7 +370,6 @@ func (co *CodesBase) Get(code string) *CodeModel {
 	return co.m[code]
 }
 
-// GetName 获取股票名称
 func (co *CodesBase) GetName(code string) string {
 	c := co.Get(code)
 	if c != nil {
@@ -412,7 +378,6 @@ func (co *CodesBase) GetName(code string) string {
 	return ""
 }
 
-// GetStocks 获取股票代码,sh6xxx sz0xx sz30xx
 func (co *CodesBase) GetStocks(limits ...int) CodeModels {
 	limit := conv.Default(-1, limits...)
 	ls := []*CodeModel(nil)
@@ -428,12 +393,10 @@ func (co *CodesBase) GetStocks(limits ...int) CodeModels {
 	return ls
 }
 
-// GetStockCodes 获取股票代码,sh6xxx sz0xx sz30xx
 func (co *CodesBase) GetStockCodes(limits ...int) []string {
 	return co.GetStocks(limits...).Codes()
 }
 
-// GetETFs 获取基金代码,sz159xxx,sh510xxx,sh511xxx
 func (co *CodesBase) GetETFs(limits ...int) CodeModels {
 	limit := conv.Default(-1, limits...)
 	ls := []*CodeModel(nil)
@@ -449,12 +412,10 @@ func (co *CodesBase) GetETFs(limits ...int) CodeModels {
 	return ls
 }
 
-// GetETFCodes 获取基金代码,sz159xxx,sh510xxx,sh511xxx
 func (co *CodesBase) GetETFCodes(limits ...int) []string {
 	return co.GetETFs(limits...).Codes()
 }
 
-// GetIndexes 获取基金代码,sz159xxx,sh510xxx,sh511xxx
 func (co *CodesBase) GetIndexes(limits ...int) CodeModels {
 	limit := conv.Default(-1, limits...)
 	ls := []*CodeModel(nil)
@@ -470,7 +431,6 @@ func (co *CodesBase) GetIndexes(limits ...int) CodeModels {
 	return ls
 }
 
-// GetIndexCodes 获取基金代码,sz159xxx,sh510xxx,sh511xxx
 func (co *CodesBase) GetIndexCodes(limits ...int) []string {
 	return co.GetIndexes(limits...).Codes()
 }

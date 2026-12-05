@@ -15,7 +15,6 @@ var (
 	defaultTimeout = time.Second * 30
 )
 
-// Default 获取一个等待实例,不存在则新建实例
 func _default() *Entity {
 	once.Do(func() {
 		Default = New(defaultTimeout)
@@ -23,54 +22,35 @@ func _default() *Entity {
 	return Default
 }
 
-// Wait 同步等待响应 等同于Sync
 func Wait(key string, timeout ...time.Duration) (any, error) {
 	return _default().Wait(key, timeout...)
 }
 
-// Sync 同步等待响应
 func Sync(key string, timeout ...time.Duration) (any, error) {
 	return _default().Sync(key, timeout...)
 }
 
-// Async 设置异步执行函数,
-// 需要注意的是,不一定会有回调(超时的情况)
-// 可以设置超时时间为0,则表示一直等待回调
-// 对于异步而言,超时就代表回调函数的生命周期
 func Async(key string, f Handler[any], num int, timeout ...time.Duration) {
 	_default().Async(key, f, num, timeout...)
 }
 
-// SetTimeout 设置超时时间
 func SetTimeout(t time.Duration) *Entity {
 	return _default().SetTimeout(t)
 }
 
-// SetReuse 复用模式
-// 如果前面有相同key在等待,结束后会直接将结果赋值给所有相同key的等待结果
-// 否则相同key会排队挨个等待
 func SetReuse(b ...bool) *Entity {
 	return _default().SetReuse(b...)
 }
 
-// IsWait 是否有相同key在等待
 func IsWait(key string) bool {
 	return _default().IsWait(key)
 }
 
-// Done 完成等待,给结果赋值,返回key是否存在
 func Done(key string, v any, err ...error) bool {
 	return _default().Done(key, v, err...)
 }
 
-/*
 
-
-
- */
-
-// New 获取一个等待实例,对泛型封装太多层会编译失败
-// New(timeout time.Duration) *Entity{return NewGeneric[any, any](timeout)} 这样就会编译失败
 func New(timeout time.Duration) *Entity {
 	return &Generic[any, any]{
 		m:        maps.NewGeneric[any, *async[any]](),
@@ -91,27 +71,23 @@ func NewGeneric[K comparable, V any](timeout time.Duration) *Generic[K, V] {
 
 type Entity = Generic[any, any]
 
-// Generic 等待列表
 type Generic[K comparable, V any] struct {
 	m        *maps.Generic[K, *async[V]]
-	timeout  time.Duration //超时时间
-	reuse    bool          //复用模式,相同的ke可以使用同一结果
-	clearNum int           //清理数量
+	timeout  time.Duration
+	reuse    bool
+	clearNum int
 }
 
-// SetReuse 设置数据复用,例如同时下发了几个相同的任务,只会下发一个命令,结果由几个任务共享
 func (this *Generic[K, V]) SetReuse(b ...bool) *Generic[K, V] {
 	this.reuse = len(b) == 0 || b[0]
 	return this
 }
 
-// SetTimeout 设置全局等待时间
 func (this *Generic[K, V]) SetTimeout(t time.Duration) *Generic[K, V] {
 	this.timeout = t
 	return this
 }
 
-// SetClearNum 设置清理数量
 func (this *Generic[K, V]) SetClearNum(num int) *Generic[K, V] {
 	this.clearNum = num
 	return this
@@ -121,12 +97,10 @@ func (this *Generic[K, V]) IsWait(key K) bool {
 	return this.m.Exist(key)
 }
 
-// Wait 同步等待数据响应
 func (this *Generic[K, V]) Wait(key K, timeouts ...time.Duration) (V, error) {
 	return this.Sync(key, timeouts...)
 }
 
-// Sync 同步等待数据响应,可以设置单次等待时间
 func (this *Generic[K, V]) Sync(key K, timeouts ...time.Duration) (V, error) {
 	timeout := conv.Default[time.Duration](this.timeout, timeouts...)
 	w, _ := this.m.GetOrSetByHandler(key, func() (*async[V], error) {
@@ -135,7 +109,6 @@ func (this *Generic[K, V]) Sync(key K, timeouts ...time.Duration) (V, error) {
 	return w.sync(timeout, this.reuse)
 }
 
-// Async 异步执行函数
 func (this *Generic[K, V]) Async(key K, f Handler[V], num int, timeouts ...time.Duration) {
 	timeout := conv.Default[time.Duration](this.timeout, timeouts...)
 	w, _ := this.m.GetOrSetByHandler(key, func() (*async[V], error) {
@@ -144,7 +117,6 @@ func (this *Generic[K, V]) Async(key K, f Handler[V], num int, timeouts ...time.
 	w.async(f, timeout, num)
 }
 
-// Done 设置回调数据
 func (this *Generic[K, V]) Done(key K, v V, err ...error) bool {
 	w, ok := this.m.GetAndDel(key)
 	if ok {
@@ -153,12 +125,10 @@ func (this *Generic[K, V]) Done(key K, v V, err ...error) bool {
 	return ok
 }
 
-//===================================================================//
 
-// 数据包
 type data[V any] struct {
-	data V     //数据
-	err  error //错误
+	data V
+	err  error
 }
 
 type Handler[V any] func(v V, e error)
@@ -172,18 +142,8 @@ func newAsync[V any](clearNum int) *async[V] {
 	return a
 }
 
-// async 异步
-//
-// 【本地化补丁 2026-10-06】新增 mu 保护 list / syncResult。
-// 上游 v1.2.23（该仓库作者已停更，这是最后一版）里：
-//   - sync()（调用方 goroutine）会 `this.list = append(...)`
-//   - done()（连接读循环 goroutine）会 `for i, t := range this.list`
-// 两者之间**没有任何同步**，是数据竞争（`go test -race` 实测：
-// async.done 读 vs async.async 写，见 tdxlib/go-tdx 的 TDX 请求路径）。
-// 症状：回调可能丢失（表现为 TDX 请求偶发「超时」），极端情况读到撕裂的 slice 头。
-// 升级上游时需重新施加本补丁（改动集中在本文件）。
 type async[V any] struct {
-	mu         sync.Mutex // 保护 list / syncResult（本地化补丁新增）
+	mu         sync.Mutex
 	list       []*asyncItem[V]
 	syncResult []chan *data[V]
 	syncDone   chan struct{}
@@ -191,29 +151,26 @@ type async[V any] struct {
 	clearNum   int
 }
 
-// _syncResult
 func (this *async[V]) result() <-chan *data[V] {
 	c := make(chan *data[V], 1)
-	this.mu.Lock() // 补丁：保护 syncResult
+	this.mu.Lock()
 	this.syncResult = append(this.syncResult, c)
 	this.mu.Unlock()
 	return c
 }
 
-// sync 同步等待回调
 func (this *async[V]) sync(timeout time.Duration, reuse bool) (v V, e error) {
 
 	timer := time.NewTimer(timeout)
 	if reuse {
 		select {
-		case <-this.syncDone: //没有任务在执行
+		case <-this.syncDone:
 			timer.Stop()
 		case <-timer.C:
 			var zero V
 			return zero, errors.New("超时")
 		case result := <-this.result():
 			timer.Stop()
-			//复用相同key的响应数据
 			return result.data, result.err
 		}
 	} else {
@@ -227,7 +184,7 @@ func (this *async[V]) sync(timeout time.Duration, reuse bool) (v V, e error) {
 	}
 
 	defer func() {
-		this.mu.Lock() // 补丁：保护 syncResult
+		this.mu.Lock()
 		for _, c := range this.syncResult {
 			select {
 			case c <- &data[V]{data: v, err: e}:
@@ -236,7 +193,6 @@ func (this *async[V]) sync(timeout time.Duration, reuse bool) (v V, e error) {
 		}
 		this.syncResult = []chan *data[V](nil)
 		this.mu.Unlock()
-		//需要在结果通道的后面执行
 		this.syncDone <- struct{}{}
 	}()
 
@@ -257,19 +213,12 @@ func (this *async[V]) sync(timeout time.Duration, reuse bool) (v V, e error) {
 	}
 }
 
-// async 设置异步函数
 func (this *async[V]) async(f Handler[V], timeout time.Duration, num int) {
-	this.mu.Lock() // 补丁：保护 list
+	this.mu.Lock()
 	defer this.mu.Unlock()
 	this.list = append(this.list, &asyncItem[V]{f: f, timeout: timeout, start: time.Now(), number: int32(num)})
 }
 
-// 数据回调,执行异步函数,现在异步超时是过滤了,todo 待实现超时异步回调
-//
-// 补丁：整个过程持锁——遍历 list 期间不允许 sync() append，
-// 否则会漏掉刚注册的回调（丢响应）或读到被 append 重新分配中的 slice 头。
-// 注：持锁期间会调用回调 f，本仓库（tdxlib）的 sync 回调是非阻塞的 channel 发送，
-// 不存在阻塞其他操作的风险。
 func (this *async[V]) done(v V, errs ...error) {
 	this.mu.Lock()
 	defer this.mu.Unlock()
@@ -281,7 +230,6 @@ func (this *async[V]) done(v V, errs ...error) {
 			invalid[i] = true
 		}
 	}
-	//当无效回调函数过多时,清理一次
 	if len(invalid) > this.clearNum {
 		list := []*asyncItem[V](nil)
 		for i, l := range this.list {
@@ -294,14 +242,13 @@ func (this *async[V]) done(v V, errs ...error) {
 }
 
 type asyncItem[V any] struct {
-	start   time.Time     //开始时间,配合有效时间使用
-	timeout time.Duration //超时时间,有效期
-	number  int32         //执行次数
-	current int32         //当前次数
-	f       Handler[V]    //回调函数
+	start   time.Time
+	timeout time.Duration
+	number  int32
+	current int32
+	f       Handler[V]
 }
 
-// do 执行回调函数,返回是否有效
 func (this *asyncItem[V]) do(v V, err error) bool {
 	if this == nil {
 		return false
@@ -309,7 +256,6 @@ func (this *asyncItem[V]) do(v V, err error) bool {
 	if this.timeout > 0 && time.Since(this.start) > this.timeout {
 		return false
 	}
-	//负数表示一直有效
 	if this.number < 0 || this.current < this.number {
 		current := atomic.AddInt32(&this.current, 1)
 		if this.number < 0 || current <= this.number {

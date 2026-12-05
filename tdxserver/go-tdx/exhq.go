@@ -1,5 +1,3 @@
-// 扩展行情封装 — 期货/港股/全球指数（TdxExHq 协议，端口 7727）
-// 连接池统一由 tdxsource.go 管理，本文件只调用 GetExPool()
 package tdxsource
 
 import (
@@ -9,9 +7,7 @@ import (
 	"github.com/stock-analysis/tdxlib/protocol"
 )
 
-// ---------------------------- 数据类型 ----------------------------
 
-// ExMarketItem 扩展市场
 type ExMarketItem struct {
 	Market    uint16 `json:"market"`
 	Category  uint8  `json:"category"`
@@ -19,7 +15,6 @@ type ExMarketItem struct {
 	ShortName string `json:"short_name"`
 }
 
-// ExInstrumentItem 扩展品种
 type ExInstrumentItem struct {
 	Category uint8  `json:"category"`
 	Market   uint8  `json:"market"`
@@ -28,7 +23,6 @@ type ExInstrumentItem struct {
 	Desc     string `json:"desc"`
 }
 
-// ExQuoteItem 扩展行情五档
 type ExQuoteItem struct {
 	Market   uint8      `json:"market"`
 	Code     string     `json:"code"`
@@ -46,11 +40,6 @@ type ExQuoteItem struct {
 	AskVol   [5]uint32  `json:"ask_vol"`
 }
 
-// ExKlineItem 扩展K线
-//
-// 没有成交额：ExHq 协议的 K 线响应每根 32 字节，OHLC + 持仓 + 成交量 + 结算价
-// 已占满，不存在第 4 个附加槽位（详见 tdxlib/protocol/model_ex.go 的 ExKline 注释）。
-// 要成交额请走同花顺 `/ths/futures/bars`。
 type ExKlineItem struct {
 	Datetime string  `json:"datetime"`
 	Open     float64 `json:"open"`
@@ -62,7 +51,6 @@ type ExKlineItem struct {
 	Settle   float64 `json:"settle"`
 }
 
-// ExMinuteTickItem 扩展分时
 type ExMinuteTickItem struct {
 	Hour         int     `json:"hour"`
 	Minute       int     `json:"minute"`
@@ -72,7 +60,6 @@ type ExMinuteTickItem struct {
 	OpenInterest uint32  `json:"open_interest"`
 }
 
-// ExTradeTickItem 扩展分笔
 type ExTradeTickItem struct {
 	Hour       int    `json:"hour"`
 	Minute     int    `json:"minute"`
@@ -84,9 +71,7 @@ type ExTradeTickItem struct {
 	Direction  int    `json:"direction"`
 }
 
-// ---------------------------- API 函数 ----------------------------
 
-// GetExMarkets 获取扩展市场列表
 func GetExMarkets() ([]ExMarketItem, error) {
 	p, err := GetExPool()
 	if err != nil {
@@ -111,7 +96,6 @@ func GetExMarkets() ([]ExMarketItem, error) {
 	return items, err
 }
 
-// ExQuoteListItem 扩展行情批量快照（用于期货/港股列表行情）
 type ExQuoteListItem struct {
 	Market    uint8   `json:"market"`
 	Code      string  `json:"code"`
@@ -126,9 +110,6 @@ type ExQuoteListItem struct {
 	ChangePct float64 `json:"change_pct"`
 }
 
-// GetExQuoteList 获取扩展行情批量列表快照
-// market: 市场代码, category: 类别(2=港股 3=期货)
-// start: 起始偏移, count: 数量(最大500)
 func GetExQuoteList(market, category uint8, start, count uint16) ([]ExQuoteListItem, error) {
 	p, err := GetExPool()
 	if err != nil {
@@ -164,7 +145,6 @@ func GetExQuoteList(market, category uint8, start, count uint16) ([]ExQuoteListI
 	return items, err
 }
 
-// GetExInstruments 获取扩展品种列表（分页）
 func GetExInstruments(start uint32, count uint16) ([]ExInstrumentItem, error) {
 	p, err := GetExPool()
 	if err != nil {
@@ -190,7 +170,6 @@ func GetExInstruments(start uint32, count uint16) ([]ExInstrumentItem, error) {
 	return items, err
 }
 
-// GetExQuote 获取扩展行情五档
 func GetExQuote(market uint8, code string) (*ExQuoteItem, error) {
 	p, err := GetExPool()
 	if err != nil {
@@ -222,8 +201,6 @@ func GetExQuote(market uint8, code string) (*ExQuoteItem, error) {
 	return item, err
 }
 
-// GetExBars 获取扩展K线
-// category: 0=5分,1=15分,2=30分,3=60分,4=日,5=周,6=月,7=1分,8=1分2,9=日2,10=季,11=年
 func GetExBars(category, market uint8, code string, start, count uint16) ([]ExKlineItem, error) {
 	p, err := GetExPool()
 	if err != nil {
@@ -252,10 +229,6 @@ func GetExBars(category, market uint8, code string, start, count uint16) ([]ExKl
 	return items, err
 }
 
-// exPoolItems 扩展行情的公共壳：取扩展连接池 → 拉一次 → 逐条映射。
-//
-// 当日与历史只差 client 方法（历史多一个 date）、错误文案与结果字段，
-// 分别由 fetch 闭包与 conv 吸收。op 必须传原函数名（错误文案是日志与前端提示的一部分）。
 func exPoolItems[T any, R any](op string, fetch func(c *inx.Client) ([]T, error), conv func(T) R) ([]R, error) {
 	p, err := GetExPool()
 	if err != nil {
@@ -275,7 +248,6 @@ func exPoolItems[T any, R any](op string, fetch func(c *inx.Client) ([]T, error)
 	return items, err
 }
 
-// exMinuteTickItem 扩展分时槽 → ExMinuteTickItem。
 func exMinuteTickItem(t protocol.ExMinuteTick) ExMinuteTickItem {
 	return ExMinuteTickItem{
 		Hour:         t.Hour,
@@ -287,7 +259,6 @@ func exMinuteTickItem(t protocol.ExMinuteTick) ExMinuteTickItem {
 	}
 }
 
-// exTradeTickItem 扩展分笔槽 → ExTradeTickItem。
 func exTradeTickItem(t protocol.ExTradeTick) ExTradeTickItem {
 	return ExTradeTickItem{
 		Hour:       t.Hour,
@@ -301,28 +272,24 @@ func exTradeTickItem(t protocol.ExTradeTick) ExTradeTickItem {
 	}
 }
 
-// GetExMinute 获取扩展当日分时
 func GetExMinute(market uint8, code string) ([]ExMinuteTickItem, error) {
 	return exPoolItems("ExMinute",
 		func(c *inx.Client) ([]protocol.ExMinuteTick, error) { return c.ExMinute(market, code) },
 		exMinuteTickItem)
 }
 
-// GetExHistMinute 获取扩展历史分时（date=YYYYMMDD）
 func GetExHistMinute(market uint8, code string, date uint32) ([]ExMinuteTickItem, error) {
 	return exPoolItems("ExHistMinute",
 		func(c *inx.Client) ([]protocol.ExMinuteTick, error) { return c.ExHistMinute(market, code, date) },
 		exMinuteTickItem)
 }
 
-// GetExTrade 获取扩展当日分笔成交
 func GetExTrade(market uint8, code string, start, count uint16) ([]ExTradeTickItem, error) {
 	return exPoolItems("ExTrade",
 		func(c *inx.Client) ([]protocol.ExTradeTick, error) { return c.ExTrade(market, code, start, count) },
 		exTradeTickItem)
 }
 
-// GetExHistTrade 获取扩展历史分笔成交（date=YYYYMMDD）
 func GetExHistTrade(market uint8, code string, date uint32, start, count uint16) ([]ExTradeTickItem, error) {
 	return exPoolItems("ExHistTrade",
 		func(c *inx.Client) ([]protocol.ExTradeTick, error) {

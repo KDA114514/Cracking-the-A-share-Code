@@ -2,7 +2,6 @@ package types
 
 import "fmt"
 
-// Price 价格,单位厘,0.001元
 type Price int64
 
 func (this Price) Int() int64 {
@@ -15,16 +14,13 @@ func (this Price) Float() float64 {
 
 func (this Price) String() string {
 	f, unit := this.FloatUnit()
-	//f += 0.005,已经四舍五入了
 	return fmt.Sprintf("%.2f %s", f, unit)
 }
 
-// Yuan 价格,单位元
 func (this Price) Yuan() float64 {
 	return float64(this) / 1e3
 }
 
-// Thousand 价格,单位万元
 func (this Price) Thousand() float64 {
 	return this.Yuan() / 1e4
 }

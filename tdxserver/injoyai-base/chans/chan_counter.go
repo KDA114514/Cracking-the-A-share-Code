@@ -1,6 +1,5 @@
 package chans
 
-// Counter 计数器
 type Counter struct {
 	c    chan struct{}
 	done chan struct{}
@@ -21,7 +20,6 @@ func (this *Counter) Reset() {
 	this.c = make(chan struct{}, cap(this.c))
 }
 
-// Add 计数
 func (this *Counter) Add() bool {
 	select {
 	case this.c <- struct{}{}:

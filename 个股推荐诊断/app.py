@@ -49,10 +49,10 @@ def valid_code(c):
     return bool(re.fullmatch(r'\d{6}', c or ''))
 
 
-_STOCK_PREFIX3 = {'600', '601', '603', '605', '688', '689',   # 沪市主板 / 科创板
-                  '000', '001', '002', '003', '300', '301',   # 深市主板 / 创业板
-                  '920'}                                     # 北交所新代码
-_STOCK_PREFIX2 = {'43', '83', '87', '88'}                    # 北交所 430/83x/87x/88x
+_STOCK_PREFIX3 = {'600', '601', '603', '605', '688', '689',
+                  '000', '001', '002', '003', '300', '301',
+                  '920'}
+_STOCK_PREFIX2 = {'43', '83', '87', '88'}
 
 
 def is_stock_code(c):
@@ -101,7 +101,6 @@ def em_suggest_multi(keyword, count=20):
         rows = ((d.get('QuotationCodeTable') or {}).get('Data') or [])
         out = []
         seen = set()
-        # 噪音类别：期货/美股OTC/基金/板块/可转债等一律排除
         noise = {'HKSTOCKF', 'OTCBB', 'OTCFUND', 'BK', 'BC', 'CFF', 'SF', 'EF',
                  'FF', 'ZS', 'ZQ', 'HJ', 'WH', 'FUND', 'ETF', 'TRUST', '34', 'INDEX'}
         for it in rows:
@@ -333,7 +332,6 @@ def sina_index(sym):
         f = m.group(1).split(',')
         if len(f) < 4:
             return None
-        # 新浪指数 s_ 格式：名称,当前点位,涨跌额,涨跌幅%,成交量(手),成交额(万)
         return {'name': f[0], 'price': float(f[1]), 'chg': float(f[2]), 'chg_pct': float(f[3])}
     except Exception:
         return None
@@ -349,7 +347,6 @@ def sina_indices(syms):
             if not m:
                 continue
             f = m.group(2).split(',')
-            # 全量格式：0名称,1今开,2昨收,3现价,...,9成交额,...,30日期,31时间
             if len(f) < 32 or not f[0] or not f[3]:
                 continue
             prev = float(f[2]) if f[2] else 0.0

@@ -1,4 +1,3 @@
-// 连接握手协议 — 建立连接（MConnect）与心跳，并集中注册各业务模型单例（M*/connect）。
 package protocol
 
 import (
@@ -38,15 +37,9 @@ func (connect) Decode(bs []byte) (*ConnectResp, error) {
 	if len(bs) < 68 {
 		return nil, errors.New("数据长度不足")
 	}
-	//前68字节暂时还不知道是什么
 	return &ConnectResp{Info: string(GBKToUTF8(bs[68:]))}, nil
 }
 
-/*
-
-
-
- */
 
 type heart struct{}
 

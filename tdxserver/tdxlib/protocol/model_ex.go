@@ -1,34 +1,27 @@
-// 扩展行情协议（TdxExHq）— 期货/期权/港股/外汇/全球指数。
-// 移植自 pytdx exhq 解析器，请求帧前缀 0x01（标准行情为 0x0C），复用传输层。
 package protocol
 
 import (
 	"encoding/binary"
 )
 
-// 扩展行情协议(TdxExHq)——期货/期权/港股/外汇/全球指数。
-// 移植自 pytdx exhq 解析器。与标准行情共用传输层(0xB1CB7400 响应帧+zlib),
-// 区别仅在请求帧头前缀为 0x01(标准为 0x0C),故复用 Frame{Prefix:0x01,...}。
 const (
-	TypeExSetup      uint16 = 0x2454 // 扩展行情握手(setup)
-	TypeExMarkets    uint16 = 0x23F4 // 市场代码表
-	TypeExCount      uint16 = 0x23F0 // 品种数量
-	TypeExInstrument uint16 = 0x23F5 // 品种(代码)列表
-	TypeExQuote      uint16 = 0x23FA // 单品种五档行情
-	TypeExQuoteList  uint16 = 0x2400 // 批量行情列表
-	TypeExBars       uint16 = 0x23FF // K线
-	TypeExMinute     uint16 = 0x240B // 当日分时
-	TypeExHistMinute uint16 = 0x240C // 历史分时
-	TypeExTrade      uint16 = 0x23FC // 分笔成交
-	TypeExHistTrade  uint16 = 0x2406 // 历史分笔成交
-	TypeExBarsRange  uint16 = 0x240D // 历史K线区间
+	TypeExSetup      uint16 = 0x2454
+	TypeExMarkets    uint16 = 0x23F4
+	TypeExCount      uint16 = 0x23F0
+	TypeExInstrument uint16 = 0x23F5
+	TypeExQuote      uint16 = 0x23FA
+	TypeExQuoteList  uint16 = 0x2400
+	TypeExBars       uint16 = 0x23FF
+	TypeExMinute     uint16 = 0x240B
+	TypeExHistMinute uint16 = 0x240C
+	TypeExTrade      uint16 = 0x23FC
+	TypeExHistTrade  uint16 = 0x2406
+	TypeExBarsRange  uint16 = 0x240D
 )
 
 const exPrefix byte = 0x01
 
-// ---- 结果结构 ----
 
-// ExMarket 扩展市场。
 type ExMarket struct {
 	Market    uint16 `json:"market"`
 	Category  uint8  `json:"category"`
@@ -36,7 +29,6 @@ type ExMarket struct {
 	ShortName string `json:"shortName"`
 }
 
-// ExInstrument 扩展品种(代码表项)。
 type ExInstrument struct {
 	Category uint8  `json:"category"`
 	Market   uint8  `json:"market"`
@@ -45,7 +37,6 @@ type ExInstrument struct {
 	Desc     string `json:"desc"`
 }
 
-// ExQuote 扩展单品种五档行情。
 type ExQuote struct {
 	Market    uint8      `json:"market"`
 	Code      string     `json:"code"`
@@ -54,47 +45,29 @@ type ExQuote struct {
 	High      float64    `json:"high"`
 	Low       float64    `json:"low"`
 	Price     float64    `json:"price"`
-	KaiCang   uint32     `json:"kaiCang"`   // 开仓
-	ZongLiang uint32     `json:"zongLiang"` // 总量
-	XianLiang uint32     `json:"xianLiang"` // 现量
-	NeiPan    uint32     `json:"neiPan"`    // 内盘
-	WaiPan    uint32     `json:"waiPan"`    // 外盘
-	ChiCang   uint32     `json:"chiCang"`   // 持仓
+	KaiCang   uint32     `json:"kaiCang"`
+	ZongLiang uint32     `json:"zongLiang"`
+	XianLiang uint32     `json:"xianLiang"`
+	NeiPan    uint32     `json:"neiPan"`
+	WaiPan    uint32     `json:"waiPan"`
+	ChiCang   uint32     `json:"chiCang"`
 	Bid       [5]float64 `json:"bid"`
 	BidVol    [5]uint32  `json:"bidVol"`
 	Ask       [5]float64 `json:"ask"`
 	AskVol    [5]uint32  `json:"askVol"`
 }
 
-// ExKline 扩展K线一根。
-//
-// ⚠️ **没有成交额字段**，这不是漏了——协议每根就是 32 字节，槽位刚好占满：
-//
-//	[0:4]   日期（category 决定编码方式）
-//	[4:8]   开盘
-//	[8:12]  最高
-//	[12:16] 最低
-//	[16:20] 收盘
-//	[20:24] 持仓量 (uint32)
-//	[24:28] 成交量 (uint32)
-//	[28:32] 结算价 (float32)
-//
-// 历史上这里有个 `Amount` 字段，实现是「把持仓量的 4 字节按 float32 重解释」，
-// 于是缓存里堆满 2.3e-39 这种数（2026-11-10 排查：RBL8 持仓 1667947 = 0x19718B，
-// 当 float32 解正是 2.34e-39；GC00W 持仓 247993 → 3.47e-40；外汇无持仓 → 0）。
-// 成交额要真值请用同花顺 K 线的 amount（`/ths/futures/bars`），别在这里算。
 type ExKline struct {
 	Datetime string  `json:"datetime"`
 	Open     float64 `json:"open"`
 	High     float64 `json:"high"`
 	Low      float64 `json:"low"`
 	Close    float64 `json:"close"`
-	Position uint32  `json:"position"` // 持仓
-	Trade    uint32  `json:"trade"`    // 成交量
-	Price    float64 `json:"price"`    // 结算价
+	Position uint32  `json:"position"`
+	Trade    uint32  `json:"trade"`
+	Price    float64 `json:"price"`
 }
 
-// ExMinuteTick 扩展分时一笔。
 type ExMinuteTick struct {
 	Hour         int     `json:"hour"`
 	Minute       int     `json:"minute"`
@@ -104,20 +77,18 @@ type ExMinuteTick struct {
 	OpenInterest uint32  `json:"openInterest"`
 }
 
-// ExTradeTick 扩展分笔成交一笔。
 type ExTradeTick struct {
 	Hour       int    `json:"hour"`
 	Minute     int    `json:"minute"`
 	Second     int    `json:"second"`
 	Price      uint32 `json:"price"`
 	Volume     uint32 `json:"volume"`
-	ZengCang   int32  `json:"zengCang"` // 增仓
+	ZengCang   int32  `json:"zengCang"`
 	Nature     uint16 `json:"nature"`
 	NatureName string `json:"natureName"`
-	Direction  int    `json:"direction"` // 1买 -1卖 0中性
+	Direction  int    `json:"direction"`
 }
 
-// ExRangeKline 扩展历史K线区间一根。
 type ExRangeKline struct {
 	Datetime        string  `json:"datetime"`
 	Open            float64 `json:"open"`
@@ -129,45 +100,39 @@ type ExRangeKline struct {
 	SettlementPrice float64 `json:"settlementPrice"`
 }
 
-// ExQuoteListItem 批量行情列表项(期货 category=3 / 港股 category=2)。
 type ExQuoteListItem struct {
 	Market    uint8      `json:"market"`
 	Code      string     `json:"code"`
-	PreClose  float64    `json:"preClose"` // 昨收/昨结
+	PreClose  float64    `json:"preClose"`
 	Open      float64    `json:"open"`
 	High      float64    `json:"high"`
 	Low       float64    `json:"low"`
-	Price     float64    `json:"price"`     // 现价/卖出
-	ZongLiang uint32     `json:"zongLiang"` // 总量
-	Amount    float64    `json:"amount"`    // 总金额
-	Inner     uint32     `json:"inner"`     // 内盘
-	Outer     uint32     `json:"outer"`     // 外盘
-	ChiCang   uint32     `json:"chiCang"`   // 持仓(期货)
+	Price     float64    `json:"price"`
+	ZongLiang uint32     `json:"zongLiang"`
+	Amount    float64    `json:"amount"`
+	Inner     uint32     `json:"inner"`
+	Outer     uint32     `json:"outer"`
+	ChiCang   uint32     `json:"chiCang"`
 	Bid       [5]float64 `json:"bid"`
 	BidVol    [5]uint32  `json:"bidVol"`
 	Ask       [5]float64 `json:"ask"`
 	AskVol    [5]uint32  `json:"askVol"`
 }
 
-// ---- 协议单例 ----
 
 type exHq struct{}
 
-// MEx 扩展行情协议单例。
 var MEx exHq
 
-// exFrame 构造扩展行情请求帧(前缀 0x01)。
 func exFrame(typ uint16, control Control, data []byte) *Frame {
 	return &Frame{Prefix: exPrefix, Control: control, Type: typ, Data: data}
 }
 
 func putCode(dst []byte, code string) {
-	copy(dst, code) // 9 字节,不足补 0
+	copy(dst, code)
 }
 
-// ---- Setup ----
 
-// FrameSetup 握手帧。响应忽略。
 func (exHq) FrameSetup() *Frame {
 	data := []byte{
 		0x1f, 0x32, 0xc6, 0xe5, 0xd5, 0x3d, 0xfb, 0x41,
@@ -184,12 +149,9 @@ func (exHq) FrameSetup() *Frame {
 	return exFrame(TypeExSetup, Control01, data)
 }
 
-// ---- 市场 ----
 
-// FrameMarkets 市场代码表请求。
 func (exHq) FrameMarkets() *Frame { return exFrame(TypeExMarkets, Control01, nil) }
 
-// DecodeMarkets 解析市场代码表。
 func (exHq) DecodeMarkets(bs []byte) ([]ExMarket, error) {
 	if len(bs) < 2 {
 		return nil, nil
@@ -205,7 +167,7 @@ func (exHq) DecodeMarkets(bs []byte) ([]ExMarket, error) {
 		name := exGBK(r.bytes(32))
 		market := r.u8()
 		short := exGBK(r.bytes(2))
-		r.skip(28) // 26s + 2s
+		r.skip(28)
 		if category == 0 && market == 0 {
 			continue
 		}
@@ -214,12 +176,9 @@ func (exHq) DecodeMarkets(bs []byte) ([]ExMarket, error) {
 	return out, nil
 }
 
-// ---- 品种数量 ----
 
-// FrameCount 品种数量请求。
 func (exHq) FrameCount() *Frame { return exFrame(TypeExCount, Control01, nil) }
 
-// DecodeCount 解析品种数量。
 func (exHq) DecodeCount(bs []byte) (int, error) {
 	if len(bs) < 23 {
 		return 0, nil
@@ -227,9 +186,7 @@ func (exHq) DecodeCount(bs []byte) (int, error) {
 	return int(Uint32(bs[19:23])), nil
 }
 
-// ---- 品种列表 ----
 
-// FrameInstrument 品种列表请求(分页)。
 func (exHq) FrameInstrument(start uint32, count uint16) *Frame {
 	data := make([]byte, 6)
 	binary.LittleEndian.PutUint32(data[0:4], start)
@@ -237,7 +194,6 @@ func (exHq) FrameInstrument(start uint32, count uint16) *Frame {
 	return exFrame(TypeExInstrument, Control01, data)
 }
 
-// DecodeInstrument 解析品种列表。每项占 64 字节(仅前 40 字节有效)。
 func (exHq) DecodeInstrument(bs []byte) ([]ExInstrument, error) {
 	if len(bs) < 6 {
 		return nil, nil
@@ -252,7 +208,7 @@ func (exHq) DecodeInstrument(bs []byte) ([]ExInstrument, error) {
 		base := r.p
 		category := r.u8()
 		market := r.u8()
-		r.skip(3) // unused
+		r.skip(3)
 		code := exGBK(r.bytes(9))
 		name := exGBK(r.bytes(17))
 		desc := exGBK(r.bytes(9))
@@ -262,9 +218,7 @@ func (exHq) DecodeInstrument(bs []byte) ([]ExInstrument, error) {
 	return out, nil
 }
 
-// ---- 单品种五档 ----
 
-// FrameQuote 单品种五档请求。
 func (exHq) FrameQuote(market uint8, code string) *Frame {
 	data := make([]byte, 10)
 	data[0] = market
@@ -272,13 +226,12 @@ func (exHq) FrameQuote(market uint8, code string) *Frame {
 	return exFrame(TypeExQuote, Control01, data)
 }
 
-// DecodeQuote 解析单品种五档。
 func (exHq) DecodeQuote(bs []byte) (*ExQuote, error) {
 	if len(bs) < 20 {
 		return &ExQuote{}, nil
 	}
 	q := &ExQuote{Market: bs[0], Code: cutAtNull(bs[1:10])}
-	r := &exReader{b: bs, p: 14} // 跳过 10(market+code) + 4
+	r := &exReader{b: bs, p: 14}
 	if r.remain() < 136 {
 		return q, nil
 	}
@@ -311,24 +264,20 @@ func (exHq) DecodeQuote(bs []byte) (*ExQuote, error) {
 	return q, nil
 }
 
-// ---- K线 ----
 
-// ExBarsCache K线解析所需上下文(category 决定时间编码)。
 type ExBarsCache struct{ Category uint8 }
 
-// FrameBars K线请求。
 func (exHq) FrameBars(category uint8, market uint8, code string, start, count uint16) *Frame {
 	data := make([]byte, 20)
 	data[0] = market
 	putCode(data[1:10], code)
 	binary.LittleEndian.PutUint16(data[10:12], uint16(category))
-	binary.LittleEndian.PutUint16(data[12:14], 1) // 疑似复权标志
+	binary.LittleEndian.PutUint16(data[12:14], 1)
 	binary.LittleEndian.PutUint32(data[14:18], uint32(start))
 	binary.LittleEndian.PutUint16(data[18:20], count)
 	return exFrame(TypeExBars, Control01, data)
 }
 
-// DecodeBars 解析K线。
 func (exHq) DecodeBars(bs []byte, c ExBarsCache) ([]ExKline, error) {
 	if len(bs) < 20 {
 		return nil, nil
@@ -349,7 +298,7 @@ func (exHq) DecodeBars(bs []byte, c ExBarsCache) ([]ExKline, error) {
 		cls := r.f32()
 		position := r.u32()
 		trade := r.u32()
-		price := r.f32() // 结算价（32 字节到此用尽，没有成交额槽位，见 ExKline 注释）
+		price := r.f32()
 		out = append(out, ExKline{
 			Datetime: t.Format("2006-01-02 15:04"),
 			Open:     open, High: high, Low: low, Close: cls,
@@ -359,9 +308,7 @@ func (exHq) DecodeBars(bs []byte, c ExBarsCache) ([]ExKline, error) {
 	return out, nil
 }
 
-// ---- 分时 ----
 
-// FrameMinute 当日分时请求。
 func (exHq) FrameMinute(market uint8, code string) *Frame {
 	data := make([]byte, 10)
 	data[0] = market
@@ -369,12 +316,10 @@ func (exHq) FrameMinute(market uint8, code string) *Frame {
 	return exFrame(TypeExMinute, Control01, data)
 }
 
-// DecodeMinute 解析当日分时(头部 12 字节)。
 func (exHq) DecodeMinute(bs []byte) ([]ExMinuteTick, error) {
 	return decodeExMinute(bs, 12)
 }
 
-// FrameHistMinute 历史分时请求。
 func (exHq) FrameHistMinute(market uint8, code string, date uint32) *Frame {
 	data := make([]byte, 14)
 	binary.LittleEndian.PutUint32(data[0:4], date)
@@ -383,7 +328,6 @@ func (exHq) FrameHistMinute(market uint8, code string, date uint32) *Frame {
 	return exFrame(TypeExHistMinute, Control01, data)
 }
 
-// DecodeHistMinute 解析历史分时(头部 20 字节)。
 func (exHq) DecodeHistMinute(bs []byte) ([]ExMinuteTick, error) {
 	return decodeExMinute(bs, 20)
 }
@@ -412,12 +356,9 @@ func decodeExMinute(bs []byte, headerLen int) ([]ExMinuteTick, error) {
 	return out, nil
 }
 
-// ---- 分笔成交 ----
 
-// ExTradeCache 分笔解析上下文(market 决定港股 B/S 判定)。
 type ExTradeCache struct{ Market uint8 }
 
-// FrameTrade 当日分笔请求。
 func (exHq) FrameTrade(market uint8, code string, start, count uint16) *Frame {
 	data := make([]byte, 16)
 	data[0] = market
@@ -427,12 +368,10 @@ func (exHq) FrameTrade(market uint8, code string, start, count uint16) *Frame {
 	return exFrame(TypeExTrade, Control01, data)
 }
 
-// DecodeTrade 解析当日分笔(头部 16 字节)。
 func (exHq) DecodeTrade(bs []byte, c ExTradeCache) ([]ExTradeTick, error) {
 	return decodeExTrade(bs, c.Market)
 }
 
-// FrameHistTrade 历史分笔请求。
 func (exHq) FrameHistTrade(market uint8, code string, date uint32, start, count uint16) *Frame {
 	data := make([]byte, 20)
 	binary.LittleEndian.PutUint32(data[0:4], date)
@@ -443,7 +382,6 @@ func (exHq) FrameHistTrade(market uint8, code string, date uint32, start, count 
 	return exFrame(TypeExHistTrade, Control01, data)
 }
 
-// DecodeHistTrade 解析历史分笔(头部 16 字节,与当日同构)。
 func (exHq) DecodeHistTrade(bs []byte, c ExTradeCache) ([]ExTradeTick, error) {
 	return decodeExTrade(bs, c.Market)
 }
@@ -478,9 +416,8 @@ func decodeExTrade(bs []byte, market uint8) ([]ExTradeTick, error) {
 	return out, nil
 }
 
-// exTradeNature 还原买卖方向与开平性质,移植自 pytdx。
 func exTradeNature(market uint8, direction uint16, volume uint32, zengcang int32) (int, string) {
-	if market == 31 || market == 48 { // 港股
+	if market == 31 || market == 48 {
 		switch direction {
 		case 0:
 			return 1, "B"
@@ -547,9 +484,7 @@ func exTradeNature(market uint8, direction uint16, volume uint32, zengcang int32
 	}
 }
 
-// ---- 历史K线区间 ----
 
-// FrameBarsRange 历史K线区间请求。
 func (exHq) FrameBarsRange(market uint8, code string, date, date2 uint32) *Frame {
 	data := make([]byte, 20)
 	data[0] = market
@@ -561,7 +496,6 @@ func (exHq) FrameBarsRange(market uint8, code string, date, date2 uint32) *Frame
 	return exFrame(TypeExBarsRange, Control01, data)
 }
 
-// DecodeBarsRange 解析历史K线区间。
 func (exHq) DecodeBarsRange(bs []byte) ([]ExRangeKline, error) {
 	if len(bs) < 14 {
 		return nil, nil
@@ -596,12 +530,9 @@ func (exHq) DecodeBarsRange(bs []byte) ([]ExRangeKline, error) {
 	return out, nil
 }
 
-// ---- 批量行情列表 ----
 
-// ExQuoteListCache 批量行情解析上下文(category 2=港股 3=期货)。
 type ExQuoteListCache struct{ Category uint8 }
 
-// FrameQuoteList 批量行情列表请求。
 func (exHq) FrameQuoteList(market uint8, start, count uint16) *Frame {
 	data := make([]byte, 9)
 	data[0] = market
@@ -612,7 +543,6 @@ func (exHq) FrameQuoteList(market uint8, start, count uint16) *Frame {
 	return exFrame(TypeExQuoteList, 0x02, data)
 }
 
-// DecodeQuoteList 解析批量行情列表(仅支持期货 cat3 / 港股 cat2)。每项 300 字节。
 func (exHq) DecodeQuoteList(bs []byte, c ExQuoteListCache) ([]ExQuoteListItem, error) {
 	if len(bs) < 2 {
 		return nil, nil
@@ -629,7 +559,7 @@ func (exHq) DecodeQuoteList(bs []byte, c ExQuoteListCache) ([]ExQuoteListItem, e
 		}
 		market := r.u8()
 		code := exGBK(r.bytes(9))
-		base := r.p // 数据块 140 字节有效,整体步进 290
+		base := r.p
 		it := ExQuoteListItem{Market: market, Code: code}
 		if c.Category == 2 {
 			parseExHK(bs, base, &it)
@@ -642,24 +572,23 @@ func (exHq) DecodeQuoteList(bs []byte, c ExQuoteListCache) ([]ExQuoteListItem, e
 	return out, nil
 }
 
-// parseExHK 港股批量行情块(140 字节)。
 func parseExHK(bs []byte, p int, it *ExQuoteListItem) {
 	if p+140 > len(bs) {
 		return
 	}
 	rd := &exReader{b: bs, p: p}
-	rd.skip(4) // HuoYueDu
+	rd.skip(4)
 	it.PreClose = rd.f32()
 	it.Open = rd.f32()
 	it.High = rd.f32()
 	it.Low = rd.f32()
 	it.Price = rd.f32()
-	rd.skip(4) // 0
-	rd.skip(4) // MaiRuJia(参考)
+	rd.skip(4)
+	rd.skip(4)
 	it.ZongLiang = rd.u32()
-	rd.skip(4) // XianLiang
+	rd.skip(4)
 	it.Amount = rd.f32()
-	rd.skip(8) // 2 未知
+	rd.skip(8)
 	it.Inner = rd.u32()
 	it.Outer = rd.u32()
 	for i := 0; i < 5; i++ {
@@ -676,33 +605,31 @@ func parseExHK(bs []byte, p int, it *ExQuoteListItem) {
 	}
 }
 
-// parseExFutures 期货批量行情块(140 字节)。
 func parseExFutures(bs []byte, p int, it *ExQuoteListItem) {
 	if p+140 > len(bs) {
 		return
 	}
 	rd := &exReader{b: bs, p: p}
-	rd.skip(4) // BiShu
+	rd.skip(4)
 	it.PreClose = rd.f32()
 	it.Open = rd.f32()
 	it.High = rd.f32()
 	it.Low = rd.f32()
-	it.Price = rd.f32() // MaiChu(卖出)
-	rd.skip(4)          // KaiCang
-	rd.skip(4)          // 未知
+	it.Price = rd.f32()
+	rd.skip(4)
+	rd.skip(4)
 	it.ZongLiang = rd.u32()
-	rd.skip(4) // XianLiang
+	rd.skip(4)
 	it.Amount = rd.f32()
-	it.Inner = rd.u32()   // NeiPan
-	it.Outer = rd.u32()   // WaiPan
-	rd.skip(4)            // 未知 float
-	it.ChiCang = rd.u32() // ChiCangLiang
-	it.Ask[0] = rd.f32()  // MaiRuJia
-	rd.skip(16)           // 4 未知
+	it.Inner = rd.u32()
+	it.Outer = rd.u32()
+	rd.skip(4)
+	it.ChiCang = rd.u32()
+	it.Ask[0] = rd.f32()
+	rd.skip(16)
 	it.AskVol[0] = rd.u32()
 }
 
-// fmtDatetime 格式化 "YYYY-MM-DD HH:MM"。
 func fmtDatetime(y, mo, d, h, mi int) string {
 	buf := []byte("0000-00-00 00:00")
 	put2 := func(off, v int) {
@@ -720,7 +647,6 @@ func fmtDatetime(y, mo, d, h, mi int) string {
 	return string(buf)
 }
 
-// exReader 小端游标读取器。
 type exReader struct {
 	b []byte
 	p int
@@ -755,7 +681,6 @@ func (r *exReader) bytes(n int) []byte {
 func (r *exReader) skip(n int)  { r.p += n }
 func (r *exReader) remain() int { return len(r.b) - r.p }
 
-// exGBK 去尾随 null 并 GBK 解码(复用标准行情同款解码)。
 func exGBK(b []byte) string {
 	if i := indexByte(b, 0); i >= 0 {
 		b = b[:i]

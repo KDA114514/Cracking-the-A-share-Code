@@ -1,5 +1,3 @@
-// 历史分笔成交模型 — 按日期+代码+分页请求历史分笔（TypeHistoryMinuteTrade 0x0FB5），
-// 响应兼容 TradeResp。
 package protocol
 
 import (
@@ -9,7 +7,6 @@ import (
 	"github.com/injoyai/conv"
 )
 
-// HistoryTradeResp 兼容之前的版本
 type HistoryTradeResp = TradeResp
 
 type historyTrade struct{}
@@ -19,7 +16,7 @@ func (historyTrade) Frame(date, code string, start, count uint16) (*Frame, error
 	if err != nil {
 		return nil, err
 	}
-	dataBs := Bytes(conv.Uint32(date)) //req.Time.Format("20060102"))
+	dataBs := Bytes(conv.Uint32(date))
 	dataBs = append(dataBs, exchange.Uint8(), 0x0)
 	dataBs = append(dataBs, []byte(number)...)
 	dataBs = append(dataBs, Bytes(start)...)
@@ -40,7 +37,6 @@ func (historyTrade) Decode(bs []byte, c TradeCache) (*TradeResp, error) {
 		Count: Uint16(bs[:2]),
 	}
 
-	//第2-6字节不知道是啥
 	bs = bs[2+4:]
 
 	lastPrice := Price(0)
@@ -53,11 +49,11 @@ func (historyTrade) Decode(bs []byte, c TradeCache) (*TradeResp, error) {
 		mt := &Trade{Time: t}
 		var sub Price
 		bs, sub = GetPrice(bs[2:])
-		lastPrice += sub * 10 //把分转成厘
+		lastPrice += sub * 10
 		mt.Price = lastPrice / basePrice(c.Code)
 		bs, mt.Volume = CutInt(bs)
 		bs, mt.Status = CutInt(bs)
-		bs, _ = CutInt(bs) //这个得到的是0，不知道是啥
+		bs, _ = CutInt(bs)
 		resp.List = append(resp.List, mt)
 	}
 

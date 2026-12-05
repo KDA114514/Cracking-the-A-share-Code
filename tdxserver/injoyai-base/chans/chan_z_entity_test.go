@@ -26,7 +26,6 @@ func TestNewEntity(t *testing.T) {
 			fn()
 		}
 		time.Sleep(time.Second)
-		//t.Log(i)
 	})
 
 	go func() {
@@ -34,7 +33,6 @@ func TestNewEntity(t *testing.T) {
 		for i := 0; i < 10000; i++ {
 			go func(i int) {
 
-				//time.Sleep(time.Second)
 				fn := func() {
 					t.Log("钱测试", i)
 				}
@@ -43,13 +41,10 @@ func TestNewEntity(t *testing.T) {
 		}
 
 		t.Log(time.Now().Sub(t2))
-		//return
 	}()
 	time.Sleep(time.Second * 5)
 	for {
 		a.write.CloseWithErr(errors.New("关闭"))
 	}
-	//a.write.Close("ces")
-	//a.write.Close("ces2")
 	select {}
 }

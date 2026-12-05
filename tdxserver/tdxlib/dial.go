@@ -1,4 +1,3 @@
-// TCP 拨号连接 — NewTCPDial（默认端口 7709）与 NewHostDial（多主机轮询）构造连接函数。
 package tdx
 
 import (
@@ -14,10 +13,6 @@ import (
 	"github.com/stock-analysis/tdxlib/lib/db"
 )
 
-// DialDBFunc / DialClientFunc 是「延迟建立数据库 / 客户端连接」的函数类型。
-//
-// 原先声明在 manage.go（客户端管理器）里；2026-11-27 删除 Manage 整层时，
-// codes/workday/gbbq 三个数据源仍在用这两个类型，故移到 dial.go 与其余拨号函数同处。
 type (
 	DialDBFunc     func() (*db.DB, error)
 	DialClientFunc func() (*Client, error)
@@ -84,7 +79,6 @@ func NewRangeDial(hosts []string) ios.DialFunc {
 				return c, addr, nil
 			}
 			if i < len(hosts)-1 {
-				//最后一个错误返回出去
 				logs.Err(err, "等待2秒后尝试下一个服务地址...")
 				<-time.After(time.Second * 2)
 			}
@@ -93,7 +87,6 @@ func NewRangeDial(hosts []string) ios.DialFunc {
 	}
 }
 
-// NewExRangeDial 遍历扩展行情(TdxExHq)服务地址进行连接,成功则结束遍历(端口 7727)
 func NewExRangeDial(hosts []string) ios.DialFunc {
 	if len(hosts) == 0 {
 		hosts = ExHosts
@@ -113,7 +106,6 @@ func NewExRangeDial(hosts []string) ios.DialFunc {
 				return c, addr, nil
 			}
 			if i < len(hosts)-1 {
-				//最后一个错误返回出去
 				logs.Err(err, "等待2秒后尝试下一个扩展行情服务地址...")
 				<-time.After(time.Second * 2)
 			}
