@@ -6,10 +6,12 @@ import { hkCode, validCode } from '../datasource/security-id'
 import { HK_INDUSTRIES, HK_NAME_MAP, NAME_MAP } from '../knowledge/name-map'
 
 const cnOnly = (input: string) => input.replace(/[^\u4e00-\u9fff]/g, '')
-const fuzzyKey = (input: string) => cnOnly(input.replace(/[\p{White_Space}\u001c-\u001f*（(].*$/su, ''))
+const fuzzyKey = (input: string) =>
+  cnOnly(input.replace(/^[\p{White_Space}\u001c-\u001f]*(?:\*?ST|XD|XR|DR)?[\p{White_Space}\u001c-\u001f]*/iu, '')
+    .replace(/[\p{White_Space}\u001c-\u001f*（(].*$/su, ''))
 
 export function hkIndustryOf(name: string): string {
-  return HK_INDUSTRIES.find(([words]) => words.some(word => name.includes(word)))?.[1] ?? '港股'
+  return HK_INDUSTRIES.find(([words]) => words.some(word => name.includes(word)))?.[1] ?? ''
 }
 
 const ownName = (map: Readonly<Record<string, string>>, key: string): string | undefined =>
@@ -21,7 +23,7 @@ export class Resolver {
   constructor(
     private readonly eastmoney: Eastmoney,
     private readonly sina: Sina,
-    private readonly useSinaFallback = false,
+    private readonly useSinaFallback = true,
   ) {}
 
   private async online(text: string): Promise<{ candidates: UpstreamCandidate[]; provider: OnlineSource }> {
