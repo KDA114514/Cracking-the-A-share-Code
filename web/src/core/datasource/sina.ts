@@ -11,6 +11,10 @@ export class Sina {
 
   async stock(code: string): Promise<SinaQuote | null> {
     try {
+      const tdx = await this.tdxQuote(code)
+      if (tdx) return tdx
+    } catch {}
+    try {
       const f = quotedFields(await this.http.text(HQ + marketOf(code) + code, READ_GBK), ',')
       if (f.length < 32 || !f[0]) return null
       const price = requireFloat(f[3])
@@ -28,6 +32,64 @@ export class Sina {
     }
   }
 
+  private async tdxQuote(code: string): Promise<SinaQuote | null> {
+    const base = 'http://127.0.0.1:8770'
+    const d = await this.http.json(base + '/quote?codes=' + code) as { ok?: boolean; data?: Record<string, unknown>[] }
+    const q = d?.ok ? d.data?.[0] : undefined
+    if (!q) return null
+    const price = Number(q.close ?? 0)
+    const prev_close = Number(q.last_close ?? 0)
+    if (!(price > 0) || !(prev_close > 0)) return null
+    const name = await this.tdxName(code)
+    const chg = price - prev_close
+    return {
+      name, price, prev_close, open: Number(q.open ?? price),
+      high: Number(q.high ?? price), low: Number(q.low ?? price),
+      volume: Number(q.volume ?? 0), amount: Number(q.amount ?? 0), chg,
+      chg_pct: chg / prev_close * 100,
+      date: '', time: '',
+    }
+  }
+
+  private async tdxName(code: string): Promise<string> {
+    try {
+      const base = 'http://127.0.0.1:8770'
+      const d = await this.http.json(base + '/suggest?q=' + code) as { ok?: boolean; candidates?: { code?: string; name?: string }[] }
+      for (const it of d?.candidates ?? []) {
+        if (it.code === code) return it.name ?? ''
+      }
+    } catch {}
+    return ''
+  }
+
+  private async tdxIndices(symbols: readonly string[]): Promise<DiagnosisIndices> {
+    const base = 'http://127.0.0.1:8770'
+    const codes = symbols.map(s => s.slice(2)).join(',')
+    const d = await this.http.json(base + '/index?codes=' + codes) as { ok?: boolean; data?: Record<string, unknown>[] }
+    if (!d?.ok || !d.data) return {}
+    const all = await this.http.json(base + '/codes') as { ok?: boolean; data?: { code?: string; name?: string }[] }
+    const names = new Map<string, string>()
+    for (const it of all?.data ?? []) {
+      if (it.code) names.set(it.code, it.name ?? '')
+    }
+    const out: DiagnosisIndices = {}
+    for (const q of d.data) {
+      const code = String(q.code ?? '')
+      const price = Number(q.close ?? 0)
+      const prev = Number(q.last_close ?? 0)
+      if (!code || !(price > 0)) continue
+      const chg = prev ? price - prev : 0
+      const name = names.get(code) || code
+      out[name] = {
+        name, price, chg,
+        chg_pct: prev ? chg / prev * 100 : 0,
+        amount: Number(q.amount ?? 0),
+        date: '', time: '',
+      }
+    }
+    return out
+  }
+
   async index(symbol: string): Promise<IndexQuote | null> {
     try {
       const f = quotedFields(await this.http.text(HQ + 's_' + symbol, READ_GBK), ',')
@@ -39,6 +101,10 @@ export class Sina {
   }
 
   async indices(symbols: readonly string[]): Promise<DiagnosisIndices> {
+    try {
+      const tdx = await this.tdxIndices(symbols)
+      if (Object.keys(tdx).length > 0) return tdx
+    } catch {}
     try {
       const body = await this.http.text(HQ + symbols.join(','), READ_GBK)
       const out = new Map<string, DiagnosisIndices[string]>()

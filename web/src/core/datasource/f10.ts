@@ -49,7 +49,22 @@ export interface Shareholders {
 export class F10 {
   constructor(private readonly http: HttpClient) {}
 
+  private async tdxIndustry(code: string): Promise<IndustryData> {
+    const base = 'http://127.0.0.1:8770'
+    const d = await this.http.json(base + '/f10?code=' + code + '&name=' + encodeURIComponent('公司概况')) as { ok?: boolean; content?: string }
+    const content = d?.ok ? d.content ?? '' : ''
+    const m = /通达信研究行业│([^│]+)│/.exec(content)
+    if (!m) return {}
+    const industry3 = m[1].trim()
+    const m2 = /证监会行业│([^│]+)│/.exec(content)
+    return { industry3, industry_short: industry3.split('-').at(-1)?.trim() ?? '', csrc: m2 ? m2[1].trim() : '' }
+  }
+
   async industry(code: string): Promise<IndustryData> {
+    try {
+      const tdx = await this.tdxIndustry(code)
+      if (tdx.industry_short) return tdx
+    } catch {}
     try {
       const prefix = /^[489]/.test(code) ? 'BJ' : code.startsWith('6') ? 'SH' : 'SZ'
       const data = object(await this.http.json(BASE + 'CompanySurvey/PageAjax?code=' + prefix + code, { referer: F10_REFERER, gzip: true }))
