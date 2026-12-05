@@ -48,7 +48,7 @@ export class Sina {
     const prev_close = Number(q.prev_close ?? 0)
     if (!(price > 0) || !(prev_close > 0)) return null
     return {
-      name: String(q.name ?? ''), price, prev_close,
+      name: String(q.name ?? ''), code: String(q.code ?? code), price, prev_close,
       open: Number(q.open ?? price), high: Number(q.high ?? price), low: Number(q.low ?? price),
       volume: Number(q.volume ?? 0), amount: Number(q.amount ?? 0),
       chg: Number(q.chg ?? 0), chg_pct: Number(q.chg_pct ?? 0),
@@ -69,7 +69,7 @@ export class Sina {
       const chg = Number(q.chg ?? 0)
       out[name] = {
         name, price, chg, chg_pct: Number(q.chg_pct ?? 0),
-        amount: Number(q.amount ?? 0), date: String(q.date ?? ''), time: '',
+        amount: Number(q.amount ?? 0), date: String(q.date ?? ''),
       }
     }
     return out
@@ -86,10 +86,6 @@ export class Sina {
   }
 
   async indices(symbols: readonly string[]): Promise<DiagnosisIndices> {
-    try {
-      const tdx = await this.tdxIndices(symbols)
-      if (Object.keys(tdx).length > 0) return tdx
-    } catch {}
     try {
       const tdx = await this.tdxIndices(symbols)
       if (Object.keys(tdx).length > 0) return tdx

@@ -8,6 +8,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"time"
 
 	tdxlib "github.com/stock-analysis/tdxlib"
 	tdx "github.com/stock-analysis/tdxsource"
@@ -71,6 +72,42 @@ func nameOf(code string) string {
 	return nameCache[code]
 }
 
+func quoteTime() (string, string) {
+	now := time.Now()
+	return now.Format("2006-01-02"), now.Format("15:04:05")
+}
+
+var indexNames = map[string]string{
+	"000001": "上证指数", "399001": "深证成指", "399006": "创业板指",
+	"000905": "中证500", "000852": "中证1000", "000300": "沪深300",
+	"999999": "上证指数",
+}
+
+func indexPrefix(code string) string {
+	c := strings.TrimSpace(code)
+	if len(c) == 8 {
+		return c
+	}
+	if len(c) != 6 {
+		return c
+	}
+	if strings.HasPrefix(c, "399") {
+		return "sz" + c
+	}
+	return "sh" + c
+}
+
+func indexName(code string) string {
+	c := strings.TrimSpace(code)
+	if len(c) == 8 {
+		c = c[2:]
+	}
+	if n, ok := indexNames[c]; ok {
+		return n
+	}
+	return nameOf(c)
+}
+
 func handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeData(w, map[string]any{"service": "tdxserver"})
 }
@@ -112,11 +149,12 @@ func handleStock(w http.ResponseWriter, r *http.Request) {
 	if prev > 0 {
 		chgPct = chg / prev * 100
 	}
+	qDate, qTime := quoteTime()
 	out := map[string]any{
 		"name": nameOf(code), "code": code, "market": marketOf(code),
 		"price": price, "prev_close": prev, "open": q.Open,
 		"high": q.High, "low": q.Low, "volume": q.Volume, "amount": q.Amount,
-		"chg": chg, "chg_pct": chgPct, "date": "", "time": "",
+		"chg": chg, "chg_pct": chgPct, "date": qDate, "time": qTime,
 		"buy_price": q.BuyPrice, "buy_vol": q.BuyVol,
 		"sell_price": q.SellPrice, "sell_vol": q.SellVol,
 	}
@@ -128,8 +166,8 @@ func handleStock(w http.ResponseWriter, r *http.Request) {
 		}
 		if price > 0 && float > 0 {
 			out["float_mv"] = float * price
+			out["turnover"] = q.Amount / (float * price) * 100
 		}
-		out["turnover"] = 0
 		out["total_shares"] = total
 		out["float_shares"] = float
 	}
@@ -173,6 +211,9 @@ func handleIndexQuote(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	codes := strings.Split(raw, ",")
+	for i, c := range codes {
+		codes[i] = indexPrefix(c)
+	}
 	items, err := tdx.GetQuote(codes...)
 	if err != nil {
 		writeErr(w, http.StatusBadGateway, err)
@@ -187,11 +228,12 @@ func handleIndexQuote(w http.ResponseWriter, r *http.Request) {
 		if prev > 0 {
 			chgPct = chg / prev * 100
 		}
+		qDate, qTime := quoteTime()
 		out = append(out, map[string]any{
-			"code": q.Code, "name": nameOf(q.Code), "market": q.Exchange,
+			"code": q.Code, "name": indexName(q.Code), "market": q.Exchange,
 			"price": price, "prev_close": prev, "chg": chg, "chg_pct": chgPct,
 			"amount": q.Amount, "open": q.Open, "high": q.High, "low": q.Low,
-			"volume": q.Volume, "date": "",
+			"volume": q.Volume, "date": qDate, "time": qTime,
 		})
 	}
 	writeData(w, out)

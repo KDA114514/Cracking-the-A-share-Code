@@ -42,7 +42,7 @@ interface QuoteBase {
 export interface SinaQuote extends QuoteBase {
   amount: number
   volume: number
-  code?: never
+  code?: string
   market?: never
 }
 export interface EastmoneyQuote extends QuoteBase {
