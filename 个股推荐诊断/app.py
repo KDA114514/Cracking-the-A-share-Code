@@ -11,7 +11,8 @@
 import gzip, json, os, re, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP)
+from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP,
+                      HK_NAME_MAP, HK_INDUSTRIES)
 from f10_dynamic import build_dynamic_kb, LEADER_MAP
 import tdx_bridge  # 通达信本地数据桥（Go 服务），不可用时自动降级到公网 HTTP 接口
 
@@ -178,12 +179,95 @@ def suggest_candidates(text, limit=10):
     return out[:limit]
 
 
+def hk_code(code):
+    c = (code or '').strip()
+    return '0' * max(0, 5 - len(c)) + c
+
+
+def em_hk_stock(code, tries=2):
+    """东财港股估值；push2 不可用时返回空，由调用方回退名称库行业。"""
+    for _ in range(tries):
+        try:
+            c = hk_code(code)
+            d = json.loads(http_get(
+                f'http://push2.eastmoney.com/api/qt/stock/get?secid=116.{c}'
+                f'&fields=f43,f57,f58,f116,f117,f127,f128,f162,f167,f168,f48'))
+            data = d.get('data') or {}
+            if not data:
+                continue
+
+            def x2(v):
+                try:
+                    return float(v) / 100.0
+                except Exception:
+                    return None
+
+            def f1(v):
+                try:
+                    return float(v)
+                except Exception:
+                    return None
+
+            return {'total_mv': f1(data.get('f116')), 'float_mv': f1(data.get('f117')),
+                    'industry': data.get('f127') or '', 'board': data.get('f128') or '',
+                    'name': data.get('f58') or '', 'pe': x2(data.get('f162')),
+                    'pb': x2(data.get('f167')), 'turnover': x2(data.get('f168')),
+                    'amount': f1(data.get('f48'))}
+        except Exception:
+            time.sleep(0.5)
+    return {}
+
+
+def hk_industry_of(name):
+    for words, industry in HK_INDUSTRIES:
+        if any(w in (name or '') for w in words):
+            return industry
+    return ''
+
+
+def hk_stock(code):
+    """腾讯港股行情；通达信代码表不含港股，港股固定走公网接口。"""
+    try:
+        c = hk_code(code)
+        txt = http_get(f'http://qt.gtimg.cn/q=hk{c}', {'Referer': 'https://gu.qq.com/'}, 'gbk')
+        m = re.search(r'="([^"]*)"', txt)
+        if not m:
+            return None
+        f = m.group(1).split('~')
+        if len(f) < 35 or not f[1]:
+            return None
+
+        def fnum(i):
+            try:
+                return float(f[i])
+            except Exception:
+                return 0.0
+
+        price = fnum(3)
+        prev = fnum(4)
+        if not prev:
+            return None
+        high = fnum(33) or price
+        low = fnum(34) or price
+        chg = price - prev
+        return {'name': f[1], 'code': c, 'market': 'hk', 'price': price, 'prev_close': prev,
+                'open': fnum(5) or price, 'high': high, 'low': low,
+                'volume': fnum(6), 'amount': None, 'date': '', 'time': '',
+                'chg': chg, 'chg_pct': chg / prev * 100,
+                'pe': fnum(39) or None, 'total_mv': (fnum(45) * 1e8) or None}
+    except Exception:
+        return None
+
+
 def resolve_code(text):
-    """返回 (code, matched_name, source, market)；只支持 A 股，market 恒为 'a'；无法解析返回 None"""
+    """返回 (code, matched_name, source, market)；market 为 'a' 或 'hk'；无法解析返回 None"""
     t = (text or '').strip()
     if not t:
         return None
-    # 纯数字但不是 6 位（如 00700 / 700 这类港股写法）→ 直接判为无法识别，
+    m_hk = re.fullmatch(r'(?:hk[.\s]*)?(\d{1,5})', t, re.I)
+    if m_hk:
+        return (hk_code(m_hk.group(1)), '', '港股代码直输', 'hk')
+    # 纯数字但不是 6 位且不是港股写法 → 无法识别，
     # 否则会落到东财联想里被误配成 100700 之类的基金代码。
     if re.fullmatch(r'\d+', t) and len(t) != 6:
         return None
@@ -206,6 +290,13 @@ def resolve_code(text):
             n_cn = cn_only(n)
             if n_cn and key_cn in n_cn:
                 return (c, n, '本地名称库（汉字模糊）', 'a')
+    if t in HK_NAME_MAP:
+        return (HK_NAME_MAP[t], t, '港股名称库', 'hk')
+    if key_cn and len(key_cn) >= 2:
+        for n, c in HK_NAME_MAP.items():
+            n_cn = cn_only(n)
+            if n_cn and key_cn in n_cn:
+                return (c, n, '港股名称库（汉字模糊）', 'hk')
     # 东方财富在线检索（只认 A 股）
     t_cn = cn_only(t)
     cands = em_suggest_multi(t)
@@ -714,11 +805,84 @@ def load_kb(code, name, industry, meta):
 
 # ---------------- 诊断主流程 ----------------
 
+def build_hk_diagnosis(code, matched, resolve_src, text):
+    q = hk_stock(code)
+    if not q or (q.get('price') or 0) <= 0:
+        return {'ok': False, 'msg': f'{code} 未查到有效港股行情。'}
+
+    e = em_hk_stock(code)
+    name = q.get('name') or e.get('name') or matched or code
+    name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
+
+    total_mv = e.get('total_mv') or q.get('total_mv')
+    float_mv = e.get('float_mv')
+    pe = e.get('pe') if e.get('pe') else q.get('pe')
+    pb = e.get('pb')
+    turnover = e.get('turnover')
+    if q.get('amount') is not None:
+        q['amount'] = e.get('amount') or q.get('amount')
+    amp = ((q['high'] - q['low']) / q['prev_close'] * 100
+           if q.get('prev_close') and q.get('high') and q.get('low') else None)
+
+    def pe_level():
+        if pe is None:
+            return '未知'
+        if pe <= 0:
+            return '亏损'
+        if pe <= 15:
+            return '低'
+        if pe <= 30:
+            return '中'
+        if pe <= 50:
+            return '偏高'
+        return '高'
+
+    industry = hk_industry_of(name) or e.get('industry') or '港股'
+    meta = {'pe': pe, 'pb': pb, 'total_mv': total_mv, 'float_mv': float_mv,
+            'industry': industry, 'board': e.get('board') or '—',
+            'pe_level': pe_level(), 'mv_class': classify_mv(total_mv),
+            'turnover': turnover, 'amp': amp}
+
+    kb, _ = fallback_kb(code, name, industry, sector_profile(industry))
+    deep = False
+    mode = 'fallback'
+
+    market = bridge_indices() or sina_indices(
+        ['sh000001', 'sz399001', 'sz399006',
+         'sh000905', 'sh000852', 'sh000300'])
+    env_date, env_style, market_note = build_market_env(market, q)
+    hot, cold, sec_src = sector_rank()
+
+    return {
+        'ok': True, 'code': code, 'name': name, 'deep': deep, 'kb_mode': mode,
+        'resolve': resolve_src, 'matched': matched,
+        'quote': q,
+        'extra': {'industry': industry, 'board': meta['board'],
+                  'total_mv': fmt_yi(total_mv), 'float_mv': fmt_yi(float_mv),
+                  'pe': pe, 'pb': pb, 'pe_level': meta['pe_level'],
+                  'turnover': round(turnover, 2) if turnover else None,
+                  'mv_class': meta['mv_class'],
+                  'amp': round(amp, 2) if amp else None},
+        'part1': _part1(kb, q, meta, market, market_note, deep, env_date, env_style,
+                        hot, cold, sec_src),
+        'part2': _part2(kb, q, meta, deep),
+        'part3': _part3(kb, q, meta, deep),
+        'market': market,
+        'market_env': {'date': env_date, 'style': env_style, 'note': market_note,
+                       'hot': hot, 'cold': cold, 'sector_src': sec_src},
+        'asof': '港股实时行情（最新）',
+        'kb_sources': kb.get('sources', []),
+    }
+
+
 def build_diagnosis(text):
     r = resolve_code(text)
     if not r:
         return {'ok': False, 'msg': f'未能识别「{text}」。可输入股票名称或 6 位 A 股代码（如 贵州茅台 / 600519）。'}
     code, matched, resolve_src, mkt = r
+
+    if mkt == 'hk':
+        return build_hk_diagnosis(code, matched, resolve_src, text)
 
     if not valid_code(code):
         return {'ok': False, 'msg': f'解析到的代码 {code} 不是有效的 6 位 A 股代码。'}
@@ -766,6 +930,32 @@ def build_diagnosis(text):
     if not industry:
         f10 = f10_industry(code)
         industry = f10.get('industry_short') or f10.get('industry3') or ''
+    if not q or (q.get('price') or 0) <= 0:
+        # 北交所老代码（430/83x/87x/88x）已迁移到 920 段：新浪能给出名称但价格为 0，
+        # 用名称重新解析到新代码再取一次行情。
+        if is_stock_code(code):
+            _sq = sina_stock(code)
+            _nm = (_sq or {}).get('name') or ''
+            if _nm:
+                _r = resolve_code(_nm)
+                if _r and _r[0] != code and _r[3] == 'a':
+                    code = _r[0]
+                    matched = _r[1] or matched
+                    resolve_src = f'{resolve_src}（{_r[2]}）'
+                    q = sina_stock(code)
+                    if not q or (q.get('price') or 0) <= 0:
+                        q = em_quote(code)
+                    e = em_stock(code)
+                    t = tencent_stock(code)
+                    b = tdx_bridge.stock(code) or {}
+                    tdx_mv = b if (b.get('price') or 0) > 0 else {}
+                    if not t.get('pe'):
+                        tk = tencent_stock(code)
+                        t = {**tk, **{k: v for k, v in t.items() if v is not None}}
+                    industry = e.get('industry') or tdx_mv.get('industry_short') or ''
+                    if not industry:
+                        f10 = f10_industry(code)
+                        industry = f10.get('industry3') or f10.get('industry_short') or ''
     if not q or (q.get('price') or 0) <= 0:
         return {'ok': False,
                 'msg': f'{code} 未查到有效行情。请确认是 A 股个股代码'
