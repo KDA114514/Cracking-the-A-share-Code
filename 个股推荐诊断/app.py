@@ -744,7 +744,8 @@ def build_diagnosis(text):
             q = em_quote(code)
         e = em_stock(code)
         t = tencent_stock(code)
-    industry = e.get('industry') or ''
+    tdx_mv = tdx_bridge.stock(code) or {}
+    industry = e.get('industry') or tdx_mv.get('industry_short') or ''
     if not industry:
         f10 = f10_industry(code)
         industry = f10.get('industry_short') or f10.get('industry3') or ''
@@ -756,8 +757,8 @@ def build_diagnosis(text):
     name = (q or {}).get('name') or matched or e.get('name') or STOCK_KB.get(code, {}).get('name') or code
     name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
 
-    total_mv = e.get('total_mv') or t.get('total_mv')
-    float_mv = e.get('float_mv') or t.get('float_mv')
+    total_mv = e.get('total_mv') or t.get('total_mv') or tdx_mv.get('total_mv')
+    float_mv = e.get('float_mv') or t.get('float_mv') or tdx_mv.get('float_mv')
     pe = e.get('pe') if e.get('pe') is not None else t.get('pe')
     pb = e.get('pb') if e.get('pb') is not None else t.get('pb')
     turnover = t.get('turnover')
@@ -1053,7 +1054,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = 8765
+    port = int(os.environ.get("STOCK_PORT", 8765))
     srv = ThreadingHTTPServer(('0.0.0.0', port), Handler)
     print(f'玩转A股 · 个股推荐/诊断程序已启动： http://0.0.0.0:{port}（局域网访问 http://<本机IP>:{port}）')
     srv.serve_forever()
