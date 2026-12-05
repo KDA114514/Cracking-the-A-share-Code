@@ -25,7 +25,10 @@ a{color:var(--accent);text-decoration:none}
 .masthead .sub{margin-top:6px;font-size:13px;opacity:.85}
 .masthead .concl{margin-top:14px;font-size:14.5px;line-height:1.7;background:rgba(255,255,255,.12);border-radius:10px;padding:12px 16px}
 /* 标签页 */
-.tabs{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:50}
+.tabs{display:flex;gap:8px;margin-bottom:16px;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:50;align-items:center}
+.tabs-fold{display:none;flex:0 0 auto;font-size:11.5px;line-height:1;color:var(--sub);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font-family:inherit;white-space:nowrap}
+.tabs.folded .tab{display:none}
+.tabs.folded .tabs-fold{flex:1;text-align:center}
 .tab{flex:1;text-align:center;padding:12px;border-radius:10px;background:var(--card);border:1px solid var(--line);cursor:pointer;font-size:15px;font-weight:600;color:var(--sub);transition:.2s}
 .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
 .pane{display:none}
@@ -51,6 +54,8 @@ tr:last-child td{border-bottom:none}
 td.r,th.r{text-align:right}
 /* 迷你目录 */
 .mini-toc{position:sticky;top:64px;z-index:40;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:4px}
+/* 折叠后的目录：缩成一颗小按钮（不再撑满整行变成大白条挡在中间），贴到最顶上 */
+.mini-toc.toc-closed{top:0;padding:3px 6px;margin-bottom:8px;z-index:45;width:max-content;max-width:100%}
 .mini-toc a{font-size:11.5px;color:var(--sub);background:var(--tag-bg);padding:3px 9px;border-radius:12px;white-space:nowrap}
 .mini-toc a:hover{background:var(--accent);color:#fff}
 /* 顶部标题 / 目录折叠按钮 */
@@ -75,6 +80,17 @@ section{scroll-margin-top:120px}
 .note{background:var(--warn-bg);border-left:3px solid var(--warn);padding:10px 14px;border-radius:0 8px 8px 0;font-size:12.5px;color:#7c4a12;margin:10px 0}
 .src{font-size:11.5px;color:#9aa1ad;margin-top:8px}
 .disclaimer{margin-top:20px;padding:14px 18px;background:#f2f3f5;border-radius:10px;font-size:12px;color:var(--sub);line-height:1.8}
+/* 手机/横屏：标签栏整体缩小，给正文让出空间（桌面端不变） */
+@media(max-width:1024px){
+  .tabs{padding:5px 0;margin-bottom:10px}
+  .tab{padding:7px 10px;font-size:13px;border-radius:8px}
+  .tabs-fold{display:block;padding:5px 8px;font-size:11px}
+  /* 目录折叠后的细条贴最顶、缩成小按钮，不留 64px 空隙、不挡在中间 */
+  .mini-toc{top:0}
+  .mini-toc.toc-closed{position:sticky;top:0;padding:3px 6px;margin-bottom:8px;width:max-content;max-width:100%}
+  /* 标签栏折叠后只留细条，同样贴最顶 */
+  .tabs.folded{padding:4px 0;margin-bottom:8px}
+}
 @media(max-width:720px){
   .idx-grid{grid-template-columns:repeat(2,1fr)}
   /* 移动端表格：略加宽 + 可横向拖动查看被遮挡列（不改变桌面端） */
@@ -92,7 +108,8 @@ section{scroll-margin-top:120px}
     <div class="concl"><b>当日结论：</b>三大指数<b>高开低走</b>集体收跌，创业板指暴跌4.48%、北证50重挫5.73%，沪深两市仅460只个股上涨、超5000只下跌、跌停67只，上演极端<b>「权重护盘、题材崩盘」</b>的避险格局。OpenAI营收不及目标引爆算力硬件（PCB/CPO/光模块）踩踏，特种化工集团题材退潮（氟化工/电子化学品跌超7%），摩根大通称宁德时代持续减产拖累锂电；而白酒、银行、家电逆市收红，<b>贵州茅台收复1500元创近10个月新高</b>。两市放量至2.02万亿（较上日+24%），属放量恐慌杀跌而非增量抄底，赚钱效应急速冰冻。</div>
   </div>
 
-  <div class="tabs">
+  <div class="tabs" id="tabsBar">
+    <button class="tabs-fold" id="tabsFold" type="button" onclick="toggleTabs()" title="收起/展开标签">收起 ▲</button>
     <div class="tab active" onclick="switchTab(0)">每日简报</div>
     <div class="tab" onclick="switchTab(1)">每日深度分析</div>
   </div>
@@ -430,6 +447,15 @@ function switchTab(i){
   document.querySelectorAll('.tab').forEach(function(t,idx){t.classList.toggle('active',idx===i)});
   document.querySelectorAll('.pane').forEach(function(p,idx){p.classList.toggle('active',idx===i)});
   if(i===1){renderAmtChart();renderIdxChart();}
+}
+
+// 标签栏折叠（横屏看正文时收起，多让出一行）
+function toggleTabs(){
+  var bar = document.getElementById('tabsBar');
+  var btn = document.getElementById('tabsFold');
+  if(!bar || !btn) return;
+  var folded = bar.classList.toggle('folded');
+  btn.textContent = folded ? '标签 ▾' : '收起 ▲';
 }
 
 // 顶部标题折叠
