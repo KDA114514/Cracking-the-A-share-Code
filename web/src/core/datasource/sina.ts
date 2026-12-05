@@ -4,11 +4,15 @@ import { HttpClient, object, parseJson, quoteParam, quotedFields, requireFloat, 
 import { hkCode, marketOf, validCode } from './security-id'
 
 const HQ = 'http://hq.sinajs.cn/list='
-const TDX_BASE = 'http://127.0.0.1:9010'
+const DEFAULT_TDX_BASE = 'http://127.0.0.1:9010'
 const READ_GBK = { referer: 'https://finance.sina.com.cn', encoding: 'gbk' } as const
 
 export class Sina {
-  constructor(private readonly http: HttpClient) {}
+  private readonly tdxBase: string
+
+  constructor(private readonly http: HttpClient, tdxBase?: string) {
+    this.tdxBase = tdxBase || DEFAULT_TDX_BASE
+  }
 
   async stock(code: string): Promise<SinaQuote | null> {
     let tdx: SinaQuote | null = null
@@ -39,7 +43,7 @@ export class Sina {
   }
 
   private async tdxStock(code: string): Promise<SinaQuote | null> {
-    const d = await this.http.json(TDX_BASE + '/stock?code=' + code) as { ok?: boolean; data?: Record<string, unknown> }
+    const d = await this.http.json(this.tdxBase + '/stock?code=' + code) as { ok?: boolean; data?: Record<string, unknown> }
     const q = d?.ok ? d.data : undefined
     if (!q) return null
     const price = Number(q.price ?? 0)
@@ -56,7 +60,7 @@ export class Sina {
 
   private async tdxIndices(symbols: readonly string[]): Promise<DiagnosisIndices> {
     const codes = symbols.map(s => s.slice(2)).join(',')
-    const d = await this.http.json(TDX_BASE + '/index/quote?codes=' + codes) as { ok?: boolean; data?: Record<string, unknown>[] }
+    const d = await this.http.json(this.tdxBase + '/index/quote?codes=' + codes) as { ok?: boolean; data?: Record<string, unknown>[] }
     if (!d?.ok || !d.data) return {}
     const out: DiagnosisIndices = {}
     for (const q of d.data) {

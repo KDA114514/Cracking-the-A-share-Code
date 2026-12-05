@@ -29,6 +29,7 @@ export interface CoreOptions {
   files?: CoreFiles
   eastmoneySuggestToken?: string
   sinaSuggestFallback?: boolean
+  tdxBase?: string
 }
 
 export interface StockMarketCore {
@@ -47,9 +48,9 @@ export function createCore(options: CoreOptions): StockMarketCore {
   const { files, clock, decode } = options
   const http = new HttpClient(options.transport, decode, options.gunzip)
   const eastmoney = new Eastmoney(http, ms => clock.sleep(ms), options.eastmoneySuggestToken)
-  const sina = new Sina(http)
+  const sina = new Sina(http, options.tdxBase)
   const tencent = new Tencent(http)
-  const f10 = new F10(http)
+  const f10 = new F10(http, options.tdxBase)
   const resolver = new Resolver(eastmoney, sina, options.sinaSuggestFallback)
   const dynamic = new DynamicKnowledge(f10, localDate(clock.now()), decode, files)
   const diagnosis = { resolver, eastmoney, sina, tencent, f10, dynamic, clock }

@@ -2,7 +2,7 @@ import { F10_REFERER, HttpClient, floatOrNull, object, quoteParam, rows, str, tr
 import { secucodeOf } from './security-id'
 
 const BASE = F10_REFERER + 'PC_HSF10/'
-const TDX_BASE = 'http://127.0.0.1:9010'
+const DEFAULT_TDX_BASE = 'http://127.0.0.1:9010'
 const F10_OPTS = { referer: F10_REFERER, timeoutMs: 8000 } as const
 
 export interface IndustryData {
@@ -48,27 +48,16 @@ export interface Shareholders {
 }
 
 export class F10 {
-  constructor(private readonly http: HttpClient) {}
+  private readonly tdxBase: string
 
-  private async tdxIndustry(code: string): Promise<IndustryData> {
-    const base = 'http://127.0.0.1:8770'
-    const d = await this.http.json(base + '/f10?code=' + code + '&name=' + encodeURIComponent('公司概况')) as { ok?: boolean; content?: string }
-    const content = d?.ok ? d.content ?? '' : ''
-    const m = /通达信研究行业│([^│]+)│/.exec(content)
-    if (!m) return {}
-    const industry3 = m[1].trim()
-    const m2 = /证监会行业│([^│]+)│/.exec(content)
-    return { industry3, industry_short: industry3.split('-').at(-1)?.trim() ?? '', csrc: m2 ? m2[1].trim() : '' }
+  constructor(private readonly http: HttpClient, tdxBase?: string) {
+    this.tdxBase = tdxBase || DEFAULT_TDX_BASE
   }
 
   async industry(code: string): Promise<IndustryData> {
     try {
-      const d = await this.http.json(TDX_BASE + '/industry?code=' + code) as { ok?: boolean; data?: IndustryData }
+      const d = await this.http.json(this.tdxBase + '/industry?code=' + code) as { ok?: boolean; data?: IndustryData }
       if (d?.ok && d.data?.industry_short) return d.data
-    } catch {}
-    try {
-      const tdx = await this.tdxIndustry(code)
-      if (tdx.industry_short) return tdx
     } catch {}
     try {
       const prefix = /^[489]/.test(code) ? 'BJ' : code.startsWith('6') ? 'SH' : 'SZ'
