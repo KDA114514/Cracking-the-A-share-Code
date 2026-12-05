@@ -7,7 +7,10 @@ UA = {
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 CACHE_DIR = os.path.join(BASE, 'cache')
-_TODAY = datetime.date.today().isoformat()
+
+
+def _today():
+    return datetime.date.today().isoformat()
 
 
 def secucode_of(code):
@@ -483,7 +486,7 @@ def build_dynamic_kb(code, name, industry, meta=None):
     risks.append('动态抓取口径可能与该股实际业务结构存在偏差，关键结论请以公告 / 年报为准')
 
     sources = [
-        '东方财富 F10：公司资料 / 主营构成 / 核心题材 / 财务主指标 / 十大股东（联网动态抓取，时点 %s）' % _TODAY,
+        '东方财富 F10：公司资料 / 主营构成 / 核心题材 / 财务主指标 / 十大股东（联网动态抓取，时点 %s）' % _today(),
         '财务数据报告期：%s（数据来源：东财 F10 主要财务指标接口）' % report,
         '实时行情：新浪财经 / 东方财富 / 腾讯行情（见数据时点）',
     ]
@@ -518,7 +521,7 @@ def _cache_get(code):
         if os.path.exists(fp):
             with open(fp, encoding='utf-8') as f:
                 d = json.load(f)
-            if d.get('date') == _TODAY:
+            if d.get('date') == _today():
                 return d.get('kb')
     except Exception:
         pass
@@ -530,6 +533,6 @@ def _cache_put(code, kb):
         os.makedirs(CACHE_DIR, exist_ok=True)
         fp = os.path.join(CACHE_DIR, code + '.json')
         with open(fp, 'w', encoding='utf-8') as f:
-            json.dump({'date': _TODAY, 'kb': kb}, f, ensure_ascii=False)
+            json.dump({'date': _today(), 'kb': kb}, f, ensure_ascii=False)
     except Exception:
         pass
