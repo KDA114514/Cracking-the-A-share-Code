@@ -1,9 +1,3 @@
-/**
- * Parity run: the same inputs go to the Python service on :8765 and to web/src/core,
- * then the two JSON trees are compared structurally.
- *
- * Usage:  node web/scripts/parity/run.mjs [--bundle <path>] [--baseline-only]
- */
 import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -39,7 +33,6 @@ async function pythonGet(path) {
   return JSON.parse(text)
 }
 
-/** Structural diff: key order and array order matter, values are compared at 6 significant digits. */
 function diff(py, ts, path, out) {
   if (out.length > 60) return out
   const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v)
@@ -76,21 +69,9 @@ function diff(py, ts, path, out) {
 
 const QUERIES = ['600519', '00700', '002156', '920110', '茅台', '腾讯控股', '不存在的名字']
 
-/**
- * The upstreams are flaky in bursts (Eastmoney push2 drops to a 50 ms connection reset for a
- * minute at a time). Both sides call the same upstream within seconds of each other, so a
- * single failed fetch on either side turns into a phantom diff. Retry a mismatching case a
- * few times and only report it if it keeps diverging — a real code difference is stable.
- */
 const ATTEMPTS = 1
 const RETRY_MS = 0
 
-/**
- * Before trusting any diff, prove Eastmoney push2 answers at all. When it is unreachable one
- * side can only produce `—` / `（未获取）` for industry, board, PE and market cap, and every
- * rendered line inherits that. A row that disagrees while push2 is down is unreadable, not
- * a behaviour difference; a row that disagrees while push2 is up is a real finding.
- */
 async function eastmoneyReachable() {
   try {
     const res = await transport({
@@ -104,12 +85,6 @@ async function eastmoneyReachable() {
   }
 }
 
-/**
- * f10_dynamic.py freezes _TODAY at import time (module-level datetime.date.today()) while
- * build_market_env() reads datetime.now() live. Pass --pin-boot YYYY-MM-DDTHH:MM:SS+08:00
- * to reproduce that split: createCore()'s one construction-time now() sees the boot instant,
- * every later now() (market session phase) is live like the Python service.
- */
 function makeClock(bootAt) {
   if (!bootAt) return clock
   const at = new Date(bootAt)
@@ -130,8 +105,7 @@ async function main() {
   const pinned = pinIndex > -1 ? process.argv[pinIndex + 1] : undefined
   const bundlePath = existsSync(BUNDLE) && process.argv.includes('--reuse') ? BUNDLE : buildBundle()
   const core = await import(pathToFileURL(bundlePath).href)
-  // The live service also writes 个股推荐诊断/cache; isolate it or the TS side silently
-  // reads Python's freshly written entry and never exercises dynamic assembly.
+
   const files = makeFiles(OVERLAY, ['个股推荐诊断/cache'])
   const handle = core.createCore({
     transport, decode, gunzip, clock: makeClock(pinned), files,
@@ -141,7 +115,6 @@ async function main() {
 
   const rows = []
 
-  /** Run one comparison, retrying while it disagrees so a flaky upstream cannot fake a diff. */
   const compare = async (kind, input, pyCall, tsCall) => {
     let diffs = []
     for (let attempt = 1; ; attempt++) {
@@ -161,8 +134,6 @@ async function main() {
     await compare('suggest', q, () => pythonGet(`/api/suggest?q=${enc}`), () => handle.suggest(q))
   }
 
-  // Handler-level branches the query round above never touches: empty and whitespace input,
-  // the legacy `code` parameter, and HK code spellings that must all land on 00700.
   const EDGE_QUERIES = ['   ', '700', 'HK.00700', 'hk 700', 'sh600519', '*ST 茅台']
   for (const q of EDGE_QUERIES) {
     await compare('diagnose', JSON.stringify(q),
@@ -209,8 +180,7 @@ async function main() {
   const eastmoneyUp = await eastmoneyReachable()
   let failed = 0, blocked = 0
   for (const row of rows) {
-    // A disagreeing row while push2 is down is unreadable on the fields push2 supplies
-    // (industry / board / PE / market cap) and unreadable in every rendered line that quotes them.
+
     const unreadable = row.diffs.length > 0 && !eastmoneyUp
       && (row.kind === 'diagnose' || row.kind === 'suggest')
     const status = !row.diffs.length ? 'OK' : unreadable ? 'BLOCKED' : 'DIFF'
@@ -222,7 +192,7 @@ async function main() {
   const codeRows = rows.length - blocked
   console.log(`\n${codeRows - failed}/${codeRows} matched`
     + (blocked ? `, ${blocked} unreadable because push2.eastmoney.com was unreachable` : ''))
-  // An outage does not excuse a run: it only means those cases must be rerun when push2 is back.
+
   process.exit(failed || blocked ? 1 : 0)
 }
 

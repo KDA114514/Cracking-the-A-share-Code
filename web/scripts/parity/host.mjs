@@ -1,10 +1,3 @@
-/**
- * Node host adapters for web/src/core.
- *
- * core/ never calls fetch directly: every network read, byte decode, gunzip, file read
- * and clock read goes through the interfaces implemented here. This file is the Node
- * implementation; the browser and Tauri builds provide their own.
- */
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
@@ -62,14 +55,6 @@ export const clock = {
   sleep: ms => new Promise(done => setTimeout(done, ms)),
 }
 
-/**
- * Reads come from the repository; writes land in an overlay directory so a parity run
- * never mutates 个股推荐诊断/cache in the working tree.
- *
- * Paths under `isolated` are read from the overlay ONLY. Without that, the live Python
- * service writes its own cache into the repository and the TS side would silently hit it,
- * so a "dynamic profile" comparison would never exercise the dynamic assembly at all.
- */
 export function makeFiles(overlayRoot, isolated = []) {
   const safe = path => {
     const full = resolve(REPO_ROOT, path)
@@ -102,7 +87,6 @@ export function makeFiles(overlayRoot, isolated = []) {
   }
 }
 
-/** The suggestion token lives in app.py; read it instead of duplicating a credential here. */
 export function suggestToken() {
   const source = readFileSync(join(REPO_ROOT, '个股推荐诊断', 'app.py'), 'utf8')
   const match = /type=14&token=([^&']+)/.exec(source)

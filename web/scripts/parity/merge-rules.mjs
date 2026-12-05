@@ -1,12 +1,3 @@
-/**
- * Field-merge rules for diagnose(), driven by a fake transport so every branch is reachable
- * without depending on which upstream happens to be alive.
- *
- * app.py's precedence is subtle and asymmetric — market cap prefers Eastmoney truth then falls
- * back to Tencent, PE/PB only fall back when Eastmoney is None, turnover prefers Tencent for A
- * shares but Eastmoney for HK, amplitude prefers Tencent with a price-derived fallback — and a
- * single wrong `??` flips a whole field silently. These cases pin each rule.
- */
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -70,7 +61,6 @@ const check = (label, actual, wanted) => {
   checks.push({ label, ok, detail: ok ? '' : `got ${JSON.stringify(actual)} want ${JSON.stringify(wanted)}` })
 }
 
-// 1. Eastmoney truth wins for market cap and PE/PB when it answers.
 {
   const r = await diagnose(baseOverrides)
   check('cap prefers eastmoney', [r.extra.total_mv, r.extra.float_mv], ['300.0亿', '200.0亿'])
@@ -79,7 +69,6 @@ const check = (label, actual, wanted) => {
   check('amp prefers tencent', r.extra.amp, 4.4)
 }
 
-// 2. Eastmoney silent -> Tencent fills PE/PB and market cap (Tencent is in 亿).
 {
   const r = await diagnose([
     ...baseOverrides.filter(([m]) => !m.includes('push2.eastmoney.com/api/qt/stock/get')),
@@ -89,27 +78,24 @@ const check = (label, actual, wanted) => {
   check('pe/pb fall back to tencent', [r.extra.pe, r.extra.pb], [99, 88])
 }
 
-// 3. Turnover absent everywhere -> derived from amount / float cap.
 {
   const r = await diagnose([
     ...baseOverrides.filter(([m]) => !m.includes('qt.gtimg.cn')),
     ['qt.gtimg.cn', () => tencentRow({})],
   ])
-  // amount 2e8 / float_mv 200e8 * 100 = 1.0
+
   check('turnover derived from amount', r.extra.turnover, 1)
 }
 
-// 4. Amplitude absent but price range known -> (high - low) / prev * 100.
 {
   const r = await diagnose([
     ...baseOverrides.filter(([m]) => !m.includes('qt.gtimg.cn')),
     ['qt.gtimg.cn', () => tencentRow({})],
   ])
-  // (11 - 9.8) / 10 * 100 = 12
+
   check('amplitude derived from range', r.extra.amp, 12)
 }
 
-// 5. Sina price <= 0 -> Eastmoney quote takes over.
 {
   const r = await diagnose([
     ['qt.gtimg.cn', () => tencentRow({})],
@@ -122,7 +108,6 @@ const check = (label, actual, wanted) => {
   check('eastmoney quote carries market', r.quote?.market, 'sh')
 }
 
-// 6. Naive name tags are stripped; an all-tag name keeps its original text.
 {
   const r = await diagnose(baseOverrides)
   check('name keeps plain text', r.name, '测试股')

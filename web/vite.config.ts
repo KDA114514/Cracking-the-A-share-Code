@@ -9,9 +9,6 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8765', changeOrigin: true },
       '/report': { target: 'http://127.0.0.1:8765', changeOrigin: true },
-      // '/qt': { target: 'https://qt.gtimg.cn', changeOrigin: true },
-      // '/em': { target: 'https://push2.eastmoney.com', changeOrigin: true },
-      // '/sina': { target: 'https://hq.sinajs.cn', changeOrigin: true },
     },
   },
 });

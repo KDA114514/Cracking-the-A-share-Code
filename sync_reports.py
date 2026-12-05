@@ -1,11 +1,3 @@
-# -*- coding: utf-8 -*-
-"""玩转A股 · 电脑端「每日报告同步」脚本（零第三方依赖，标准库 urllib）。
-
-从腾讯云 COS 公网地址拉取最新三份报告 + 推荐池，存到本目录下的
-收盘报告/ 政策舆情报告/ 个股推荐/ 个股推荐诊断/ 推荐池.json。
-双击「更新报告.bat」即可运行；报告文件按 HTML 内日期自动命名，
-app.py 的 /report/* 会始终展示最新一份。
-"""
 import os
 import re
 import datetime
@@ -50,7 +42,6 @@ def main():
         except Exception as e:
             ok = False
             print(f'[fail] {name}: {e}')
-    # 推荐池结构化数据（供「推荐系统」标签页展示最新标的）
     try:
         body = fetch(f'{CLOUD}/recommend_pool.json')
         out = os.path.join(BASE, '个股推荐诊断', '推荐池.json')

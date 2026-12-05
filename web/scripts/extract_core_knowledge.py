@@ -1,4 +1,3 @@
-"""Generate the shared TypeScript knowledge tables from Python literals, without imports."""
 import ast
 import json
 from pathlib import Path
@@ -25,7 +24,6 @@ def literal(nodes, name):
 
 
 def name_map(nodes, stocks):
-    # Source: {v['name']: k for k, v in STOCK_KB.items()} followed by literal updates.
     expr = assignment(nodes, "NAME_MAP")
     expected = ast.parse("{v['name']: k for k, v in STOCK_KB.items()}", mode="eval").body
     if ast.dump(expr) != ast.dump(expected):

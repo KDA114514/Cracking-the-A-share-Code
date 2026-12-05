@@ -1,19 +1,3 @@
-# -*- coding: utf-8 -*-
-"""
-动态个股画像模块（联网抓取，零第三方依赖）
-================================================
-解决「档案库外的个股只能做行业泛推、搜不到真实资料」的问题。
-
-对未收录于 STOCK_KB 的个股，实时抓取东方财富 F10 公开接口：
-  1) CompanySurvey       —— 公司简介 / 经营范围 / 行业 / 法人 / 董事长 / 员工数
-  2) BusinessAnalysis    —— 主营构成（各业务收入占比 + 毛利率）+ 经营评述
-  3) CoreConception      —— 所属板块 + 核心题材
-  4) RPT_F10_FINANCE_MAINFINADATA —— 财务主指标（营收/净利/增速/毛利率/ROE/负债率/EPS/BPS）
-  5) ShareholderResearch —— 十大股东 + 机构持仓汇总 + 股东户数/集中度
-
-再把抓到的硬数据按 STOCK_KB 同构的字段组装成「个股级画像」，
-并带当天磁盘缓存（同一天重复查询秒回）。任一接口失败均容错降级，不阻塞整体。
-"""
 import json, os, re, gzip, datetime, urllib.request, urllib.parse
 
 UA = {
@@ -26,8 +10,6 @@ CACHE_DIR = os.path.join(BASE, 'cache')
 _TODAY = datetime.date.today().isoformat()
 
 
-# ---------------- 基础工具 ----------------
-
 def secucode_of(code):
     if code[0] == '6':
         return code + '.SH'
@@ -37,7 +19,6 @@ def secucode_of(code):
 
 
 def _emweb_json(url):
-    """东财 emweb F10 接口，自动 gzip 解压。失败返回 {}"""
     try:
         req = urllib.request.Request(url, headers=UA)
         raw = urllib.request.urlopen(req, timeout=8).read()
@@ -49,7 +30,6 @@ def _emweb_json(url):
 
 
 def _dc_json(report, code, ps=10, sort=''):
-    """东财 datacenter 接口。失败返回 []"""
     secucode = secucode_of(code)
     filt = '(SECUCODE="%s")' % secucode
     url = ('https://datacenter.eastmoney.com/securities/api/data/v1/get?'
@@ -67,8 +47,6 @@ def _dc_json(report, code, ps=10, sort=''):
         pass
     return []
 
-
-# ---------------- F10 抓取 ----------------
 
 def f10_survey(code):
     d = _emweb_json('https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code=%s'
@@ -149,7 +127,6 @@ def f10_finance(code):
 
 
 def f10_shareholder(code):
-    """十大股东 + 机构持仓 + 股东集中度（一次抓取）"""
     d = _emweb_json('https://emweb.securities.eastmoney.com/PC_HSF10/ShareholderResearch/PageAjax?code=%s'
                     % secucode_of(code))
     sdgd = d.get('sdgd') or []
@@ -178,10 +155,7 @@ def f10_shareholder(code):
     }
 
 
-# ---------------- 格式化 ----------------
-
 def _yi(v):
-    """元 → 亿字符串"""
     try:
         return '%.1f亿' % (float(v) / 1e8)
     except Exception:
@@ -189,7 +163,6 @@ def _yi(v):
 
 
 def _pct(v):
-    """已为百分数的数值 → 百分比字符串"""
     try:
         return '%.2f%%' % float(v)
     except Exception:
@@ -197,7 +170,6 @@ def _pct(v):
 
 
 def _ratio(v):
-    """0~1 占比小数 → 百分比字符串"""
     try:
         return '%.2f%%' % (float(v) * 100)
     except Exception:
@@ -247,8 +219,6 @@ def _index_link(mv):
     return '小盘，指数容量有限，走势与中证1000 / 题材板块高度相关'
 
 
-# ---------------- 行业锚定龙头映射 ----------------
-
 LEADER_MAP = [
     ('银行', '银行板块看招商银行 / 工商银行为锚，股份行弹性看宁波银行 / 平安银行'),
     ('白酒', '白酒看贵州茅台 / 五粮液，次高端看山西汾酒 / 泸州老窖'),
@@ -293,8 +263,6 @@ def _leader_of(industry):
     return ''
 
 
-# ---------------- 组装 ----------------
-
 def _classify_tag(meta, f, ind):
     pe = meta.get('pe')
     pb = meta.get('pb')
@@ -337,7 +305,6 @@ def _strategy_of(tag):
 
 
 def build_dynamic_kb(code, name, industry, meta=None):
-    """组装个股级画像。成功返回 (kb_dict, True)，失败返回 (None, False)。"""
     meta = meta or {}
 
     cached = _cache_get(code)
@@ -356,7 +323,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
     ind = s.get('industry') or industry or ''
     ind_short = ind.split('-')[-1] if ind else ''
 
-    # 财务格式化（同比/毛利率/ROE/负债率已是百分数，用 _pct）
     rev = _yi(f.get('revenue'))
     np_ = _yi(f.get('net_profit'))
     rev_yoy = _pct(f.get('rev_yoy'))
@@ -367,20 +333,17 @@ def build_dynamic_kb(code, name, industry, meta=None):
     debt = _pct(f.get('debt_ratio'))
     report = f.get('report_date') or '最新报告期'
 
-    # 主营构成（ratio/gpm 是 0~1 小数，用 _ratio）
     items = b.get('items') or []
     top_items = items[:3]
     item_str = '、'.join('%s（占比%s）' % (it['name'], _ratio(it['ratio']))
                          for it in top_items if it.get('name')) or '未获取主营构成'
 
-    # 简介提炼（前 1-2 句）
     intro = ''
     if s.get('profile'):
         prof = re.sub(r'\s+', '', s['profile'])
         parts = [p for p in re.split(r'[。；]', prof) if p][:2]
         intro = '。'.join(parts)
 
-    # 题材（去重 + 过滤与行业同名的泛词）
     boards = (c.get('boards') or [])[:6]
     ind_segs = [x for x in ind.split('-') if x]
     topics = []
@@ -391,13 +354,11 @@ def build_dynamic_kb(code, name, industry, meta=None):
             topics.append(t)
     topics = topics[:6]
 
-    # 股东
     holders = sh.get('holders') or []
     anchor_holders = holders[:3]
 
     tag = _classify_tag(meta, f, ind)
 
-    # ---- 一句话本质 ----
     one_liner = ''
     if intro:
         one_liner += intro + '。'
@@ -410,13 +371,11 @@ def build_dynamic_kb(code, name, industry, meta=None):
         one_liner += '。'
     one_liner = one_liner or '公司基本面数据未获取，以下仅基于行情与行业口径。'
 
-    # ---- 产业链位置 ----
     chain = '%s · 主营构成：%s。' % (ind or '行业未获取', item_str)
     if ind_short and items:
         chain += '从收入结构看，其产业链位置与盈利重心在「%s」。' % (' + '.join(
             it['name'] for it in top_items[:2] if it.get('name')))
 
-    # ---- 利润空间 ----
     profit_parts = []
     if f.get('gpm') is not None:
         profit_parts.append('销售毛利率 %s' % gpm)
@@ -428,7 +387,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
         profit_parts.append('第一大主营「%s」毛利率 %s' % (items[0]['name'], _ratio(items[0]['gpm'])))
     profit = '；'.join(profit_parts) or '财务指标未获取。'
 
-    # ---- 想象力 ----
     imag_parts = []
     if topics:
         imag_parts.append('题材标签：%s' % '、'.join(topics))
@@ -436,14 +394,12 @@ def build_dynamic_kb(code, name, industry, meta=None):
         imag_parts.append('增长：营收同比%s、净利同比%s' % (rev_yoy, np_yoy))
     imagination = '；'.join(imag_parts) or '题材与增长信号未获取。'
 
-    # ---- 客户 / 股东绑定 ----
     if anchor_holders:
         ah = '、'.join('%s（持股%s）' % (_short(x['name']), _pct(x['ratio'])) for x in anchor_holders)
         anchor = '前十大股东中：%s。' % ah
     else:
         anchor = '十大股东数据未获取，客户与股东绑定关系需以公司公告为准。'
 
-    # ---- 股价驱动链条 ----
     drivers = []
     if topics:
         drivers.append('题材驱动：%s' % '、'.join(topics))
@@ -455,7 +411,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
     if not drivers:
         drivers.append('驱动信号未获取，需以公告 / 题材事件进一步验证')
 
-    # ---- 逻辑明牌度 ----
     if items:
         top_ratio = items[0].get('ratio') or 0
         if top_ratio >= 0.5:
@@ -467,7 +422,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
     else:
         bright = '主营构成未获取，明牌度无法判断'
 
-    # ---- 弹性 ----
     el_parts = []
     mv = meta.get('total_mv')
     if mv is not None:
@@ -480,10 +434,8 @@ def build_dynamic_kb(code, name, industry, meta=None):
     if mv is not None and mv >= 1000e8:
         elasticity += '。大盘权重属性，弹性天然弱于同题材小盘票。'
 
-    # ---- 指数关联 ----
     index_link = _index_link(mv)
 
-    # ---- 资金参与方式 ----
     turn = meta.get('turnover')
     org_num = sh.get('org_num')
     org_ratio = sh.get('org_ratio')
@@ -498,13 +450,11 @@ def build_dynamic_kb(code, name, industry, meta=None):
     if sh.get('focus'):
         capital += '；股东户数口径 %s' % sh['focus']
 
-    # ---- 板块内位置 / 锚定谁 ----
     peer = '所属板块：%s。' % ('、'.join(boards) if boards else ind_short or '未获取')
     leader = _leader_of(ind)
     if leader:
         peer += '板块内锚定：%s。' % leader
 
-    # ---- 估值与位置 ----
     pe = meta.get('pe')
     pb = meta.get('pb')
     pos_parts = []
@@ -517,7 +467,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
         pos_parts.append('%s：营收%s（同比%s）、归母净利%s（同比%s）' % (report, rev, rev_yoy, np_, np_yoy))
     position = '；'.join(pos_parts) or '估值数据未获取。'
 
-    # ---- 风险 ----
     risks = []
     if f.get('debt_ratio') is not None and f['debt_ratio'] > 80 and not any(
             k in ind for k in ['银行', '保险', '证券', '地产']):
@@ -533,7 +482,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
         risks.append('暂未从公开财务指标识别到明显财务风险，但仍需结合公告 / 减持 / 订单进一步验证')
     risks.append('动态抓取口径可能与该股实际业务结构存在偏差，关键结论请以公告 / 年报为准')
 
-    # ---- 来源 ----
     sources = [
         '东方财富 F10：公司资料 / 主营构成 / 核心题材 / 财务主指标 / 十大股东（联网动态抓取，时点 %s）' % _TODAY,
         '财务数据报告期：%s（数据来源：东财 F10 主要财务指标接口）' % report,
@@ -563,8 +511,6 @@ def build_dynamic_kb(code, name, industry, meta=None):
     _cache_put(code, kb)
     return kb, True
 
-
-# ---------------- 磁盘缓存（当天有效） ----------------
 
 def _cache_get(code):
     try:

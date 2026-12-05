@@ -1,25 +1,15 @@
-# -*- coding: utf-8 -*-
-"""
-个股推荐 / 诊断程序 —— 本地服务（零第三方依赖）
-================================================
-- 推荐系统：读取「推荐池.json」（由定时任务生成）
-- 诊断系统：支持【股票名称】或 6 位代码 → 实时行情 + 个股级深度档案 → 三部分长文诊断
-- 档案知识库：stock_kb.py（STOCK_KB / MARKET_CONTEXT / SECTOR_KB / NAME_MAP）
-
-双击「启动.bat」即可打开。
-"""
 import gzip, json, os, re, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP,
                       HK_NAME_MAP, HK_INDUSTRIES)
 from f10_dynamic import build_dynamic_kb, LEADER_MAP
-import tdx_bridge  # 通达信本地数据桥（Go 服务），不可用时自动降级到公网 HTTP 接口
+import tdx_bridge
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 STATIC = os.path.join(BASE, 'static')
 POOL = os.path.join(BASE, '推荐池.json')
-ROOT = os.path.dirname(BASE)  # 上级目录 E:\AA_Daily_A_Shares（收盘报告/政策舆情报告/个股推荐 输出根）
+ROOT = os.path.dirname(BASE)
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       'Referer': 'https://quote.eastmoney.com/'}
@@ -39,8 +29,6 @@ def http_get(url, headers=None, decode='utf-8', timeout=9):
             raw = gzip.decompress(raw)
         return raw.decode(decode, 'ignore')
 
-
-# ---------------- 名称 / 代码解析 ----------------
 
 def market_of(code):
     c0 = code[0]
@@ -68,11 +56,6 @@ _STOCK_PREFIX2 = {'43', '83', '87', '88'}                    # 北交所 430/83x
 
 
 def is_stock_code(c):
-    """是不是 A 股个股（按真实代码段判断）。
-
-    只放行沪深主板/科创板/创业板/北交所个股；ETF/LOF/基金/债券
-    （如 487001 港股50R、510300、100700）一律 False。
-    """
     c = (c or '').strip()
     if not re.fullmatch(r'\d{6}', c):
         return False
@@ -129,7 +112,6 @@ def em_suggest_multi(keyword, count=20):
                 continue
             if not is_stock_code(code):
                 continue
-            # A股主板(0/3/6) + 科创板(688) + 北交所(4/8/9)
             key = ('a', code)
             if key in seen:
                 continue
@@ -143,7 +125,6 @@ def em_suggest_multi(keyword, count=20):
 
 
 def em_suggest(keyword):
-    """兼容旧调用：优先返回 A 股 6 位代码。"""
     for it in em_suggest_multi(keyword):
         if it['market'] == 'a':
             return it['code']
@@ -151,16 +132,10 @@ def em_suggest(keyword):
 
 
 def cn_only(s):
-    """只保留汉字，去掉字母/数字/标点及 -W/-S/-B 等后缀"""
     return re.sub(r'[^\u4e00-\u9fff]', '', s or '')
 
 
 def suggest_candidates(text, limit=10):
-    """模糊搜索：返回候选列表 [{name,code,market,src,exact}]。
-
-    本地 A 股名称库优先，东方财富在线联想兜底；精确匹配排最前。
-    供搜索框下拉/候选列表使用，用户可从中点选。
-    """
     t = (text or '').strip()
     if not t:
         return []
@@ -178,10 +153,8 @@ def suggest_candidates(text, limit=10):
         out.append({'name': name, 'code': code, 'market': market,
                     'src': src, 'exact': bool(exact)})
 
-    # 本地精确
     if t in NAME_MAP and is_stock_code(NAME_MAP[t]):
         add(t, NAME_MAP[t], 'a', '本地名称库', True)
-    # 本地模糊（查询 ⊆ 名称，避免「比亚迪股份」误配 A 股「比亚迪」）
     if key_cn:
         for n, c in NAME_MAP.items():
             if not is_stock_code(c):
@@ -197,7 +170,6 @@ def suggest_candidates(text, limit=10):
             add(name, code, 'hk', '港股名称库', name == t or code == hk_query_code)
     for it in em_suggest_multi(t):
         add(it['name'], it['code'], it['market'], '在线联想', False)
-    # 精确优先
     out.sort(key=lambda x: 0 if x['exact'] else 1)
     return out[:limit]
 
@@ -284,14 +256,11 @@ def resolve_code(text):
         return (hk_code(m_hk.group(1)), '', '港股代码直输', 'hk')
     if re.fullmatch(r'\d+', t) and len(t) != 6:
         return None
-    # A股 6 位个股代码（1/2/5 开头是基金/债券/ETF，不支持）
     if valid_code(t):
         return (t, '', '代码直输', 'a') if is_stock_code(t) else None
-    # 文本中带 6 位代码
     m = re.search(r'(?<!\d)(\d{6})(?!\d)', t)
     if m:
         return (m.group(1), t, '文本内代码解析', 'a')
-    # 本地 A 股名称库（精确 + 汉字模糊：查询 ⊆ 名称）
     key = re.sub(r'[\s*（(].*$', '',
                      re.sub(r'^[\s]*(?:\*?ST|XD|XR|DR)?[\s]*', '', t, flags=re.I)).strip()
     if t in NAME_MAP and is_stock_code(NAME_MAP[t]):
@@ -311,7 +280,6 @@ def resolve_code(text):
             n_cn = cn_only(n)
             if n_cn and key_cn in n_cn:
                 return (c, n, '港股名称库（汉字模糊）', 'hk')
-    # 东方财富在线检索（只认 A 股）
     t_cn = cn_only(t)
     cands = em_suggest_multi(t)
     for it in cands:
@@ -322,8 +290,6 @@ def resolve_code(text):
             return (it['code'], it['name'], '东方财富在线检索', 'a')
     return None
 
-
-# ---------------- 数据源（全部容错） ----------------
 
 def tdx_quote(code, b=None):
     b = b if b is not None else (tdx_bridge.stock(code) or {})
@@ -365,7 +331,6 @@ def sina_stock(code):
 
 
 def sina_index(sym):
-    """单只指数（新浪简版，兜底用）。"""
     try:
         txt = http_get(f"http://hq.sinajs.cn/list=s_{sym}",
                        {'Referer': 'https://finance.sina.com.cn'}, 'gbk')
@@ -382,10 +347,6 @@ def sina_index(sym):
 
 
 def sina_indices(syms):
-    """批量指数行情（新浪全量格式，带日期/时间/成交额，一次请求取全）。
-
-    休市时返回最近一个交易日的收盘快照；开市时返回最新盘中快照。
-    """
     out = {}
     try:
         txt = http_get("http://hq.sinajs.cn/list=" + ",".join(syms),
@@ -421,10 +382,6 @@ _WEEK_CN = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'
 
 
 def bridge_indices():
-    """通达信桥指数行情 → 与 sina_indices 相同结构（dict: 名称 → 行情）。
-
-    桥不可用时返回 None，由调用方回退新浪。
-    """
     try:
         rows = tdx_bridge.indices('000001,399001,399006,000905,000852,000300')
     except Exception:
@@ -451,10 +408,6 @@ def _date_cn(d):
 
 
 def build_market_env(market, q=None):
-    """按最新指数行情生成「市场环境」：开市=最新盘中，休市=最近收盘。
-
-    返回 (日期标签, 风格判断, 指数+成交额说明)。
-    """
     if not market:
         return (MARKET_CONTEXT['date'], MARKET_CONTEXT['style'],
                 '指数行情未获取，以下沿用最近收盘报告语境')
@@ -503,7 +456,6 @@ def build_market_env(market, q=None):
 
 
 def sina_sector_rank():
-    """新浪行业板块涨跌（东财不稳定时的兜底源）。"""
     txt = http_get('http://vip.stock.finance.sina.com.cn/q/view/newSinaHy.php',
                    {'Referer': 'https://finance.sina.com.cn'}, 'gbk')
     body = txt[txt.find('{'):txt.rfind('}') + 1]
@@ -522,7 +474,6 @@ def sina_sector_rank():
 
 
 def _em_sector_page(po, pz=10):
-    """东财行业板块排行单页。po=1 降序（领涨），po=0 升序（领跌）。"""
     url = ("http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=" + str(pz) +
            "&po=" + str(po) + "&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2"
            "&fields=f3,f12,f14")
@@ -538,12 +489,6 @@ def _em_sector_page(po, pz=10):
 
 
 def sector_rank(tries=2):
-    """行业板块涨跌幅排行：东财优先，新浪兜底。
-
-    返回 (领涨, 领跌, 数据源)。最新交易日收盘或盘中实时，随行情节拍。
-    东财单页最多 100 条，因此领涨取降序页、领跌取升序页，避免「跌幅榜」取到
-    涨幅榜尾部（仍是上涨板块）的错误。
-    """
     for i in range(tries):
         try:
             hot = _em_sector_page(1, 10)[:5]
@@ -564,7 +509,6 @@ def sector_rank(tries=2):
 
 
 def _sector_hit(industry, rows):
-    """在板块排行里找个股所属行业（名称包含 / 2 字片段兜底）。"""
     ind = (industry or '').strip()
     if not ind or ind in ('未获取', '—'):
         return None
@@ -606,7 +550,6 @@ def em_stock(code, tries=3):
 
 
 def em_quote(code, tries=2):
-    """东财个股行情（A股/科创板/北交所，UTF-8 JSON）。新浪缺价时兜底。"""
     for _ in range(tries):
         try:
             d = json.loads(http_get(
@@ -712,10 +655,7 @@ def classify_mv(mv):
     return '小盘股'
 
 
-# ---------------- 档案装配 ----------------
-
 def fallback_kb(code, name, industry, prof):
-    """未收录个股：按行业口径生成结构一致的档案，明确标注为推演"""
     rigid = prof['rigid']
     tag = '稳定 / 刚需 / 逻辑相对明牌' if rigid else '弹性驱动 / 逻辑半明牌'
     return {
@@ -746,8 +686,6 @@ def fallback_kb(code, name, industry, prof):
 
 
 def load_kb(code, name, industry, meta):
-    """三级档案装配：本地 STOCK_KB → 联网动态画像 → 行业口径兜底。
-    返回 (kb, deep, mode)，mode ∈ {local, dynamic, fallback}。"""
     if code in STOCK_KB:
         return STOCK_KB[code], True, 'local'
     dyn, ok = build_dynamic_kb(code, name, industry, meta)
@@ -756,8 +694,6 @@ def load_kb(code, name, industry, meta):
     fb, _ = fallback_kb(code, name, industry, sector_profile(industry))
     return fb, False, 'fallback'
 
-
-# ---------------- 诊断主流程 ----------------
 
 def build_hk_diagnosis(code, matched, resolve_src, text):
     q = hk_stock(code)
@@ -840,7 +776,6 @@ def build_diagnosis(text):
 
     if not valid_code(code):
         return {'ok': False, 'msg': f'解析到的代码 {code} 不是有效的 6 位 A 股代码。'}
-    # A 股优先走通达信桥（行情+市值+PE/PB+换手+行业一次取全），失败再回退公网接口
     b = tdx_bridge.stock(code)
     e = {}
     t = {}
@@ -857,7 +792,6 @@ def build_diagnosis(text):
              'name': b.get('name') or ''}
         t = {'turnover': b.get('turnover')}
         if not e['industry'] or not e['name'] or not q.get('name'):
-            # 通达信代码表不含北交所 920 段，缺名称或行业时回退公网接口补齐
             _em = em_stock(code)
             e['industry'] = e['industry'] or (_em or {}).get('industry') or ''
             e['name'] = e['name'] or (_em or {}).get('name') or ''
@@ -871,7 +805,6 @@ def build_diagnosis(text):
                 e['industry'] = _f10.get('industry3') or _f10.get('industry_short') or ''
     else:
         q = sina_stock(code)
-        # 北交所老代码（4/8 开头）新浪常返回 0 价，用东财行情兜底
         if not q or (q.get('price') or 0) <= 0:
             q = em_quote(code)
         e = em_stock(code)
@@ -951,7 +884,6 @@ def build_diagnosis(text):
 
     kb, deep, mode = load_kb(code, name, industry, meta)
 
-    # 指数：优先通达信桥（一次取全，不走公网反爬），失败回退新浪
     market = bridge_indices() or sina_indices(
         ['sh000001', 'sz399001', 'sz399006',
          'sh000905', 'sh000852', 'sh000300'])
@@ -994,9 +926,7 @@ def _q_snapshot(q, meta):
             f"现价 {q['price']:.2f} 元（{q['chg_pct']:+.2f}%），成交额 {fmt_yi(q['amount'])}")
 
 
-# ---- 第一部分：市场行为影响 ----
 def _mainline_hint(industry, name, hot=None, cold=None):
-    """按最新板块涨跌排行判断个股所属行业是否处在资金主线。"""
     hot = hot or []
     cold = cold or []
     h = _sector_hit(industry, hot)
@@ -1037,7 +967,6 @@ def _part1(kb, q, meta, market, market_note, deep, env_date=None, env_style=None
     return L
 
 
-# ---- 第二部分：自身炒作逻辑 ----
 def _part2(kb, q, meta, deep):
     L = []
     L.append(f"【一句话本质】{kb['one_liner']}")
@@ -1059,7 +988,6 @@ def _part2(kb, q, meta, deep):
     return L
 
 
-# ---- 第三部分：短线交易策略 ----
 def _part3(kb, q, meta, deep):
     L = []
     chg = q['chg_pct'] if q else None
@@ -1100,10 +1028,7 @@ def _part3(kb, q, meta, deep):
     return L
 
 
-# ---------------- HTTP 服务 ----------------
-
 def knowledge_payload():
-    """与 export_kb.py 同构的诊断知识库 JSON（供 app 云端拉取，每日随档案更新）。"""
     sector_kb = {}
     for k, v in SECTOR_KB.items():
         pos, profit, imag, stb, rigid, feat = v
@@ -1188,7 +1113,6 @@ class Handler(BaseHTTPRequestHandler):
                    'recommend': ('个股推荐', '推荐池')}
 
     def _serve_report(self, kind):
-        """供手机 app 用 WebView 拉取电脑端生成的完整 HTML 报告（取最新一份）。"""
         if kind not in self.REPORT_DIRS:
             self._send('未知报告类型', 'text/plain', 404)
             return

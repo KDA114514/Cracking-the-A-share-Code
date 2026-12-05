@@ -8,8 +8,6 @@ repository = ""
 edition = "2024"
 rust-version = "1.92"
 
-# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
-
 [lib]
 name = "stock_diagnose_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

@@ -1,14 +1,3 @@
-/**
- * Dynamic-profile parity for a list of codes.
- *
- * `build_dynamic_kb` is the largest and least linear piece of the port: five F10 sources, a
- * tag classifier, three fallbacks and a cache write. The generic round in run.mjs only covers
- * one such stock, so this drives several and compares the generated 18-key profile field by
- * field against what the live Python service produced for the same code.
- *
- * Requires the Python service on :8765 and a fresh `tmp-parity/core.mjs`.
- * Usage: node web/scripts/parity/dyn-compare.mjs 600036 000001 600030
- */
 import { existsSync, rmSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -47,7 +36,7 @@ async function pythonDiagnose(code) {
 
 let failed = 0
 for (const code of codes) {
-  // Both sides must rebuild: a leftover cache on either side would hide the assembly entirely.
+
   const cacheFile = resolve(REPO_ROOT, '个股推荐诊断', 'cache', code + '.json')
   if (existsSync(cacheFile)) rmSync(cacheFile)
 
@@ -63,7 +52,7 @@ for (const code of codes) {
   const tsKb = tsCache ? JSON.parse(tsCache).kb : null
 
   if (!pyKb || !tsKb) {
-    // Not every code reaches dynamic assembly (local KB hits and F10 gaps both short-circuit).
+
     const note = py.kb_mode !== 'dynamic' ? `python mode=${py.kb_mode}` : 'python wrote no cache'
     console.log(`SKIP ${code} (${note})`)
     continue
