@@ -255,3 +255,26 @@ Flutter `1.1.0+2`；app.py `APP_VERSION = 1.1.0`。
 
 ### 17.4 边界
 诊股仍要手机能上网（公开接口）；完全离线（飞行模式）无法诊断。行情来源以「行情：」那一行为准。
+
+
+## 十八、发布打包规则（2026-12-06 · v1.1.3）
+### 18.1 安卓按 ABI 拆分
+- 构建命令：`flutter build apk --release --split-per-abi`
+- 产物：`app-arm64-v8a-release.apk`（主推）、`app-armeabi-v7a-release.apk`（老机型）。
+- **不要再出 52 MB 的万能包**：`--split-per-abi` 把三套 so 分开，各自约 19~21 MB。
+- 本地文件名：`玩转A股.apk`（arm64）+ `玩转A股-armeabi-v7a.apk`。
+- Release 资产用 ASCII 名：`WanZhuanA-Gu-1.1.3-arm64-v8a.apk` / `-armeabi-v7a.apk`。
+
+### 18.2 电脑端包
+- `发布/pack_desktop.py`：**已移除 `push_cloud.py`**（发布者工具，用户不需要）。
+- 其余 17 个文件 / 5.5 MB；`tdx-bridge.exe` 占大头（约 13 MB，压缩后 5 MB），属可选但有用，保留。
+
+### 18.3 发布流程
+1. `flutter analyze lib` 无 error → 构建 → 校验 versionName/签名/SHA256；
+2. 同步 `开源版/` 与 `ghpush/` 的文档；
+3. push 分支 → 提 PR → 合并 `main`；
+4. 以 `main` 为 target 建 tag `vX.Y.Z` + Release，上传 2 个 APK + 1 个桌面 zip。
+
+### 18.4 仓库体积纪律
+- 仓库不提交 APK / zip / exe / `__pycache__`（`.gitignore` 已覆盖）。
+- `web/` 与 `tdxserver/` 是朋友的改版，**保持零改动**。
