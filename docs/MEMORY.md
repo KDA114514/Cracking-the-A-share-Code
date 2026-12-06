@@ -177,3 +177,34 @@
 - 输出：`周度策略/周度策略-YYYYMMDD.html`，固定 4 块 = 本周定调 / 周级别走势推演（乐观·中性·谨慎）/ 胜率前二的进场时机（**只写交易日，不写时间点**）/ 性价比排名 3~5 只建仓标的。
 - 页面：`lib/pages/weekly_page.dart`（type=`weekly`），底部导航新增「周策略」，共 5 个标签。
 - 规范：`A股收盘报告-完整提示词.md` 新增「第六部分 · 周度策略」与「五之二、报告的历史查看规则」。
+
+
+## 十五、v0.1.2 改版评估 + 服务加固（2026-12-06）
+### 15.1 评估对象
+朋友的 v0.1.2：Tauri 2（Rust）桌面壳 + React 19/Vite 8/TS 7 + `web/src/core/` TS 数据层 + Python app.py + Go `tdxserver/`。
+**视觉不是新东西**：`web/src/styles/global.css` 与本地 `static/index.html` 的 CSS 变量、类名逐条一致。
+
+### 15.2 亮点（工程化）
+1) 双通道数据源：Tauri 内走 TS core（Rust reqwest 转发，绕 CORS/GBK），浏览器回退 Python API。
+2) 子进程生命周期：300ms 端口探测、已在监听不接管、退出 kill、config.json 外置、顺带拉起 9010。
+3) 原生 HTTP 命令 + 原始字节解码（GBK）。
+4) 窗口细节：`visible:false` 再 show、`--secondary-monitor` 副屏最大化。
+5) 类型化契约 + hooks 三态（loading/failed/empty）；Vite dev proxy。
+6) Go `go-tdx` 库化 + 少量测试。
+
+### 15.3 短板
+只有推荐/诊断两页（无收盘/雷达/周策略/历史）；TS core 与 Python 双写且已漂移；仅桌面（无安卓）；仍保留港股；无 CI/LICENSE。
+
+### 15.4 采纳（已落地）
+- `GET /health`（版本/pid/uptime/报告计数/桥在线）
+- `OPTIONS` 预检 204；`Cache-Control: no-store`；`X-Content-Type-Options: nosniff`
+- `do_GET` 统一异常兜底 → JSON 500
+- `启动.bat`：端口探测单实例、`python`/`py -3` 双探测、`PORT`/`HOST` 环境变量
+- `文档/API.md`、`文档/改版评估-20261206.md`
+- 打包说明补 `/health`、`/report/weekly`、`?date=`，删 `/hk/stock`
+
+### 15.5 不采纳
+React+Tauri 重写（丢安卓/5 标签）、TS core（双写漂移）、替换 Go 行情服务（回归成本高）、港股。
+
+### 15.6 版本
+Flutter `1.1.0+2`；app.py `APP_VERSION = 1.1.0`。

@@ -33,6 +33,8 @@ Report pages:
 
 Add `?date=YYYYMMDD` to `/report/close` or `/report/policy` to open an earlier issue; `/api/report_list` returns the available dates.
 
+Service health: <http://127.0.0.1:8765/health> (version, uptime, report counts, TDX bridge status).
+
 The Android report viewer uses these same report pages via the local network or Tencent Cloud COS. [GitHub Releases](../../releases) also offers Windows and Android packages for the React/Tauri stock picks and diagnostics interface.
 
 ## Repository layout
@@ -56,6 +58,8 @@ The Android report viewer uses these same report pages via the local network or 
 - [Report specification (prompts)](docs/A股收盘报告-完整提示词.md)
 - [Project memory](docs/MEMORY.md)
 - [Changelog](更新日志.md)
+- [API reference](docs/API.md)
+- [v0.1.2 review notes](docs/改版评估-20261206.md)
 - [Project overview](docs/REAL%20WORK%20SITUATION%20MEMORY.md)
 - [Handoff notes](docs/opencode工作交接提示词.md)
 - [Example: policy & sentiment radar](docs/examples/政策舆情雷达-20261204.html)

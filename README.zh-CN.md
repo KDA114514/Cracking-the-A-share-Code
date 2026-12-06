@@ -33,6 +33,8 @@
 
 在 `/report/close` 或 `/report/policy` 后面加 `?date=YYYYMMDD` 可打开更早的一期；`/api/report_list` 返回可查看的日期列表。
 
+服务状态：<http://127.0.0.1:8765/health>（版本、运行时长、报告份数、数据桥是否在线）。
+
 安卓报告端通过局域网或腾讯云 COS 读取同一批报告。[GitHub Releases](../../releases) 也提供 React/Tauri 版个股推荐与诊断界面的 Windows 和安卓安装包。
 
 ## 目录结构
@@ -56,6 +58,8 @@
 - [报告规范（提示词）](docs/A股收盘报告-完整提示词.md)
 - [项目记忆](docs/MEMORY.md)
 - [更新日志](更新日志.md)
+- [接口文档](docs/API.md)
+- [v0.1.2 改版评估](docs/改版评估-20261206.md)
 - [项目全貌](docs/REAL%20WORK%20SITUATION%20MEMORY.md)
 - [交接提示词](docs/opencode工作交接提示词.md)
 - [示例：政策舆情雷达](docs/examples/政策舆情雷达-20261204.html)
