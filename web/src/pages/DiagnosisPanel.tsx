@@ -1,7 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Candidate, DiagnosisExtra, DiagnosisSuccess } from '../api/types';
 import { htmlText } from '../components/legacyText';
 import PartBlock from '../components/PartBlock';
+import RefreshFab from '../components/RefreshFab';
+import useActiveSection from '../hooks/useActiveSection';
 import useDiagnosis from '../hooks/useDiagnosis';
 import type { DiagnosisPhase } from '../hooks/useDiagnosis';
 
@@ -9,13 +11,11 @@ const SPINNER_TEXT = '诊断中：正在解析名称、抓取实时行情、装�
 
 const QUICK_NAMES = ['通富微电', '泛微网络', '国电南瑞', '东方电子', '凯赛生物'];
 
-const TOC_ITEMS = [
-  { id: 'dpart1', label: '① 市场行为影响' },
-  { id: 'dpart2', label: '② 自身炒作逻辑' },
-  { id: 'dpart3', label: '③ 短线交易策略' },
-];
+const PART_IDS = ['dpart1', 'dpart2', 'dpart3'];
 
-const EMPTY_QUERY_ALERT = '请输入股票名称或 6 位 A 股代码';
+const PART_TITLES = ['① 市场行为影响', '② 自身炒作逻辑', '③ 短线交易策略'];
+
+const EMPTY_QUERY_TEXT = '请输入股票名称或 6 位 A 股代码';
 
 function fixed2(value: number): string {
   return Number(value).toFixed(2);
@@ -68,17 +68,18 @@ function modeText(data: DiagnosisSuccess): string {
 interface DiagnosisResultProps {
   data: DiagnosisSuccess;
   openParts: Record<string, boolean>;
+  current: string;
   onTogglePart: (id: string) => void;
   onJump: (id: string) => void;
 }
 
-function DiagnosisResult({ data, openParts, onTogglePart, onJump }: DiagnosisResultProps) {
+function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: DiagnosisResultProps) {
   const extra: Partial<DiagnosisExtra> = data.extra || {};
   const sources = data.kb_sources || [];
 
   return (
     <>
-      <div className="card" style={{ marginBottom: 14 }}>
+      <div className="card tight">
         <h2>{htmlText(data.name)}（{htmlText(data.code)}）</h2>
         <QuoteLine data={data} />
         <ExtraLine extra={extra} />
@@ -86,24 +87,26 @@ function DiagnosisResult({ data, openParts, onTogglePart, onJump }: DiagnosisRes
           识别方式：{htmlText(data.resolve || '—')}　|　档案：{modeText(data)}
         </div>
       </div>
-      <div className="diag-toc">
-        {TOC_ITEMS.map((item) => (
-          <a
-            key={item.id}
-            href={'#' + item.id}
-            onClick={() => onJump(item.id)}
+      <nav className="secnav" aria-label="诊断目录">
+        {PART_IDS.map((id, index) => (
+          <button
+            key={id}
+            type="button"
+            className={current === id ? 'on' : undefined}
+            aria-current={current === id ? 'true' : undefined}
+            onClick={() => onJump(id)}
           >
-            {item.label}
-          </a>
+            {PART_TITLES[index]}
+          </button>
         ))}
-      </div>
-      <PartBlock id="dpart1" title="① 市场行为影响" lines={data.part1} open={Boolean(openParts.dpart1)} onToggle={() => onTogglePart('dpart1')} />
-      <PartBlock id="dpart2" title="② 自身炒作逻辑" lines={data.part2} open={Boolean(openParts.dpart2)} onToggle={() => onTogglePart('dpart2')} />
-      <PartBlock id="dpart3" title="③ 短线交易策略" lines={data.part3} open={Boolean(openParts.dpart3)} onToggle={() => onTogglePart('dpart3')} />
+      </nav>
+      <PartBlock id="dpart1" title={PART_TITLES[0]} lines={data.part1} open={Boolean(openParts.dpart1)} current={current === 'dpart1'} onToggle={() => onTogglePart('dpart1')} />
+      <PartBlock id="dpart2" title={PART_TITLES[1]} lines={data.part2} open={Boolean(openParts.dpart2)} current={current === 'dpart2'} onToggle={() => onTogglePart('dpart2')} />
+      <PartBlock id="dpart3" title={PART_TITLES[2]} lines={data.part3} open={Boolean(openParts.dpart3)} current={current === 'dpart3'} onToggle={() => onTogglePart('dpart3')} />
       {sources.length ? (
-        <div className="card">
+        <div className="card tight">
           <h3>本股档案资料来源</h3>
-          <ul style={{ paddingLeft: 18, fontSize: 12, lineHeight: 1.9 }}>
+          <ul className="srclist">
             {sources.map((source, index) => <li key={index}>{htmlText(source)}</li>)}
           </ul>
         </div>
@@ -114,94 +117,135 @@ function DiagnosisResult({ data, openParts, onTogglePart, onJump }: DiagnosisRes
 
 function CandidateChip({ candidate, onPick }: { candidate: Candidate; onPick: (candidate: Candidate) => void }) {
   return (
-    <span className="cand" onClick={() => onPick(candidate)}>
+    <button type="button" className="cand" onClick={() => onPick(candidate)}>
       <span className={'mk ' + htmlText(candidate.market)}>{candidate.market === 'hk' ? '港' : 'A'}</span>
       {htmlText(candidate.name) + ' ' + htmlText(candidate.code)}
-    </span>
+    </button>
   );
 }
 
-export default function DiagnosisPanel() {
+export default function DiagnosisPanel({ active }: { active?: boolean }) {
   const diag = useDiagnosis();
   const [openParts, setOpenParts] = useState<Record<string, boolean>>({});
+  const [fieldError, setFieldError] = useState('');
+  const [lastQuery, setLastQuery] = useState('');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const phase: DiagnosisPhase = diag.phase;
+  const ready = phase === 'ready' && Boolean(diag.result);
+  const current = useActiveSection(PART_IDS, Boolean(active) && ready);
+
+  useEffect(() => {
+    if (fieldError) {
+      inputRef.current?.focus();
+    }
+  }, [fieldError]);
+
+  const togglePart = useCallback((id: string) => {
+    setOpenParts((prev) => ({ ...prev, [id]: !prev[id] }));
+  }, []);
 
   const jumpTo = useCallback((id: string) => {
     setOpenParts((prev) => ({ ...prev, [id]: true }));
     requestAnimationFrame(() => {
       const el = document.getElementById(id);
       if (el) {
-        el.scrollIntoView();
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
       }
     });
-  }, []);
-
-  const togglePart = useCallback((id: string) => {
-    setOpenParts((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
   const runDiagnosis = useCallback((explicit?: string) => {
     const q = (explicit || diag.query).trim();
     if (!q) {
-      window.alert(EMPTY_QUERY_ALERT);
+      setFieldError(EMPTY_QUERY_TEXT);
       return;
     }
+    setFieldError('');
     setOpenParts({});
+    setLastQuery(q);
     diag.diagnose(q);
   }, [diag]);
+
+  const rerun = useCallback(() => {
+    if (lastQuery) {
+      runDiagnosis(lastQuery);
+    }
+  }, [lastQuery, runDiagnosis]);
 
   const pickCandidate = useCallback((candidate: Candidate) => {
     diag.fill(candidate.name);
     diag.hideCandidates();
+    setFieldError('');
     setOpenParts({});
+    setLastQuery(candidate.code);
     diag.diagnose(candidate.code);
   }, [diag]);
 
   const quickDiag = useCallback((name: string) => {
     diag.fill(name);
+    diag.hideCandidates();
+    setFieldError('');
     setOpenParts({});
+    setLastQuery(name);
     diag.diagnose(name);
   }, [diag]);
 
-  const phase: DiagnosisPhase = diag.phase;
+  const clearQuery = useCallback(() => {
+    diag.changeQuery('');
+    setFieldError('');
+    inputRef.current?.focus();
+  }, [diag]);
 
   return (
     <>
       <div className="card">
         <h2>个股诊断（支持股票名称或代码）</h2>
         <div className="searchbox">
-          <input
-            id="diag-input"
-            type="text"
-            autoComplete="off"
-            placeholder="输入股票名称或代码，如 招商银行 / 00700 / 中芯国际"
-            value={diag.query}
-            onChange={(event) => diag.changeQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                runDiagnosis();
-              }
-            }}
-          />
-          <button onClick={() => runDiagnosis()}>诊断</button>
+          <div className="input-wrap">
+            <input
+              ref={inputRef}
+              id="diag-input"
+              type="text"
+              autoComplete="off"
+              placeholder="输入股票名称或代码，如 招商银行 / 00700 / 中芯国际"
+              value={diag.query}
+              onChange={(event) => {
+                setFieldError('');
+                diag.changeQuery(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  runDiagnosis();
+                }
+              }}
+            />
+            {diag.query ? (
+              <button type="button" className="clear" aria-label="清除输入" onClick={clearQuery}>×</button>
+            ) : null}
+          </div>
+          <button type="button" disabled={phase === 'loading'} onClick={() => runDiagnosis()}>诊断</button>
         </div>
-        <div className="suggest" id="suggest-box">
-          {diag.candidates.map((candidate) => (
-            <CandidateChip key={candidate.market + candidate.code} candidate={candidate} onPick={pickCandidate} />
-          ))}
-        </div>
+        {fieldError ? <p className="field-error" role="alert">{fieldError}</p> : null}
+        {diag.candidates.length ? (
+          <div className="suggest" id="suggest-box">
+            {diag.candidates.map((candidate) => (
+              <CandidateChip key={candidate.market + candidate.code} candidate={candidate} onPick={pickCandidate} />
+            ))}
+          </div>
+        ) : null}
         <div className="quick">
           快捷：
           {QUICK_NAMES.map((name) => (
-            <a key={name} onClick={() => quickDiag(name)}>{name}</a>
+            <button key={name} type="button" className="quickitem" onClick={() => quickDiag(name)}>{name}</button>
           ))}
         </div>
         <div className={phase === 'loading' ? 'spinner show' : 'spinner'} id="diag-spinner">
           {SPINNER_TEXT}
         </div>
-        <div className="result" id="diag-result">
+        <div className={phase === 'loading' && diag.result ? 'result busy' : 'result'} id="diag-result">
           {phase === 'failed' ? <p className="muted">{diag.failure}</p> : null}
-          {phase === 'ready' && diag.result ? (
-            <DiagnosisResult data={diag.result} openParts={openParts} onTogglePart={togglePart} onJump={jumpTo} />
+          {diag.result ? (
+            <DiagnosisResult data={diag.result} openParts={openParts} current={current} onTogglePart={togglePart} onJump={jumpTo} />
           ) : null}
         </div>
       </div>
@@ -211,12 +255,13 @@ export default function DiagnosisPanel() {
           诊断不是行情字段罗列，而是先给这只票「打标签」，再按<b>产业链位置 → 利润空间与想象力 → 客户/股东绑定 → 股价驱动链条 → 逻辑明牌度 → 弹性对比 → 指数关联与资金参与方式 → 板块内位置 → 估值与位置 → 核心风险</b>展开，
           最后把前面两部分的结论推演成不同走势下的交易策略。档案库已收录的个股走本地深度档案；未收录的个股会自动联网抓取东财 F10 的真实主营构成、财务、十大股东、核心题材，生成个股级画像，而非行业泛推。
         </div>
-        <ul style={{ paddingLeft: 18, fontSize: 13, color: '#374151', lineHeight: 1.9 }}>
+        <ul className="explain">
           <li><b>① 市场行为影响</b>：参考当日《收盘报告》与《政策舆情雷达》，拆出主线虹吸、政策语境、风险偏好三条路径。</li>
           <li><b>② 自身炒作逻辑</b>：个股级深度画像，含一句话本质、客户绑定、锚定龙头、股性与资金参与方式。</li>
           <li><b>③ 短线交易策略</b>：判断当前交易位置，分三种情景给条件 + 动作 + 分仓 + 止盈止损 + 失效条件。</li>
         </ul>
       </div>
+      <RefreshFab onClick={rerun} disabled={phase === 'loading' || !lastQuery} />
     </>
   );
 }
