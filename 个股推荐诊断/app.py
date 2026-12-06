@@ -1,4 +1,4 @@
-import gzip, json, os, re, time, datetime, urllib.request, urllib.parse
+import gzip, json, os, re, sys, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP,
@@ -9,6 +9,12 @@ import tdx_bridge
 BASE = os.path.dirname(os.path.abspath(__file__))
 POOL = os.path.join(BASE, '推荐池.json')
 ROOT = os.path.dirname(BASE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+import report_index  # noqa: E402
+
+APP_VERSION = '1.1.0'
+STARTED_AT = time.time()
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       'Referer': 'https://quote.eastmoney.com/'}
@@ -1046,14 +1052,51 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(data)))
         self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
+        try:
+            self._route()
+        except Exception as e:
+            try:
+                self._send(json.dumps({'ok': False, 'msg': f'服务内部错误：{e}'},
+                                      ensure_ascii=False), code=500)
+            except Exception:
+                pass
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+        self.send_header('Access-Control-Max-Age', '86400')
+        self.send_header('Content-Length', '0')
+        self.end_headers()
+
+    def _route(self):
         u = urllib.parse.urlparse(self.path)
         path = u.path
         qs = urllib.parse.parse_qs(u.query)
-        if path == '/api/recommend':
+        if path == '/health':
+            try:
+                counts = {k: len(report_index.select(ROOT, k))
+                          for k in report_index.REPORTS}
+            except Exception:
+                counts = {}
+            self._send(json.dumps({
+                'ok': True,
+                'service': '玩转A股 · 推荐/诊断服务',
+                'version': APP_VERSION,
+                'pid': os.getpid(),
+                'port': self.server.server_address[1],
+                'uptime_sec': int(time.time() - STARTED_AT),
+                'reports': counts,
+                'tdx_bridge': tdx_bridge.health(timeout=0.4) is not None,
+            }, ensure_ascii=False))
+        elif path == '/api/recommend':
             self._send(self._recommend())
         elif path == '/api/suggest':
             kw = (qs.get('q', [''])[0]).strip()
@@ -1082,8 +1125,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(knowledge_payload())
         elif path == '/api/pool':
             self._serve_file(POOL, 'application/json; charset=utf-8')
+        elif path == '/api/report_list':
+            kind = (qs.get('type', [''])[0] or '').strip()
+            try:
+                if kind:
+                    data = report_index.select(ROOT, kind) if kind in report_index.REPORTS else []
+                    self._send(json.dumps({'ok': True, 'type': kind, 'items': data},
+                                          ensure_ascii=False))
+                else:
+                    self._send(json.dumps({'ok': True, 'reports': report_index.build(ROOT)},
+                                          ensure_ascii=False))
+            except Exception as e:
+                self._send(json.dumps({'ok': False, 'msg': f'索引读取失败：{e}'},
+                                      ensure_ascii=False))
         elif path.startswith('/report/'):
-            self._serve_report(path[len('/report/'):])
+            self._serve_report(path[len('/report/'):],
+                               (qs.get('date', [''])[0] or '').strip())
         else:
             self._send('not found', 'text/plain', 404)
 
@@ -1096,24 +1153,19 @@ class Handler(BaseHTTPRequestHandler):
 
     REPORT_DIRS = {'close': ('收盘报告', '收盘简报'),
                    'policy': ('政策舆情报告', '政策舆情雷达'),
-                   'recommend': ('个股推荐', '推荐池')}
+                   'recommend': ('个股推荐', '推荐池'),
+                   'weekly': ('周度策略', '周度策略')}
 
-    def _serve_report(self, kind):
+    def _serve_report(self, kind, date8=''):
         if kind not in self.REPORT_DIRS:
             self._send('未知报告类型', 'text/plain', 404)
             return
-        subdir, prefix = self.REPORT_DIRS[kind]
-        d = os.path.join(ROOT, subdir)
-        if not os.path.isdir(d):
-            self._send('报告目录不存在', 'text/plain', 404)
+        fp = report_index.resolve(ROOT, kind, date8 or None)
+        if not fp or not os.path.exists(fp):
+            self._send('报告尚未生成' if not date8 else f'没有 {date8} 的报告',
+                       'text/plain', 404)
             return
-        files = [f for f in os.listdir(d)
-                 if f.startswith(prefix) and f.endswith('.html')]
-        if not files:
-            self._send('报告尚未生成', 'text/plain', 404)
-            return
-        files.sort(reverse=True)
-        self._serve_file(os.path.join(d, files[0]), 'text/html; charset=utf-8')
+        self._serve_file(fp, 'text/html; charset=utf-8')
 
     def _recommend(self):
         if not os.path.exists(POOL):
@@ -1127,10 +1179,21 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    port = int(os.environ.get("STOCK_PORT", 8765))
-    srv = ThreadingHTTPServer(('0.0.0.0', port), Handler)
+    host = os.environ.get('HOST', '0.0.0.0')
+    port = int(os.environ.get('PORT') or os.environ.get('STOCK_PORT') or 8765)
+    ThreadingHTTPServer.daemon_threads = True
+    try:
+        srv = ThreadingHTTPServer((host, port), Handler)
+    except OSError as e:
+        print(f'[错误] 端口 {port} 无法监听：{e}')
+        print(f'通常表示已有一个服务在运行，直接打开 http://127.0.0.1:{port} 即可。')
+        return
     print(f'玩转A股 · 个股推荐/诊断程序已启动： http://0.0.0.0:{port}（局域网访问 http://<本机IP>:{port}）')
-    srv.serve_forever()
+    print(f'健康检查： http://127.0.0.1:{port}/health')
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == '__main__':

@@ -1,5 +1,6 @@
 import os
 import re
+import json
 import datetime
 import urllib.request
 
@@ -10,7 +11,11 @@ REPORTS = [
     ('close.html',     '收盘报告',   '收盘简报'),
     ('policy.html',    '政策舆情报告', '政策舆情雷达'),
     ('recommend.html', '个股推荐',   '推荐池'),
+    ('weekly.html',    '周度策略',   '周度策略'),
 ]
+
+DATED = {'close': ('收盘报告', '收盘简报'),
+         'policy': ('政策舆情报告', '政策舆情雷达')}
 
 
 def fetch(url):
@@ -40,8 +45,36 @@ def main():
                 f.write(body)
             print(f'[ok] {prefix}-{d}.html <- {name}')
         except Exception as e:
-            ok = False
-            print(f'[fail] {name}: {e}')
+            if name == 'weekly.html':
+                print('[skip] weekly.html: 尚未生成')
+            else:
+                ok = False
+                print(f'[fail] {name}: {e}')
+
+    try:
+        idx = json.loads(fetch(f'{CLOUD}/reports_index.json').decode('utf-8'))
+        reports = idx.get('reports') or {}
+        for kind, (subdir, prefix) in DATED.items():
+            for it in reports.get(kind, []):
+                d = it.get('date')
+                if not d:
+                    continue
+                outdir = os.path.join(BASE, subdir)
+                os.makedirs(outdir, exist_ok=True)
+                fp = os.path.join(outdir, f'{prefix}-{d}.html')
+                if os.path.exists(fp):
+                    continue
+                try:
+                    body = fetch(f'{CLOUD}/{kind}-{d}.html')
+                    with open(fp, 'wb') as f:
+                        f.write(body)
+                    print(f'[ok] {prefix}-{d}.html (历史)')
+                except Exception as e:
+                    print(f'[warn] {prefix}-{d}.html: {e}')
+    except Exception as e:
+        ok = False
+        print(f'[fail] reports_index.json: {e}')
+
     try:
         body = fetch(f'{CLOUD}/recommend_pool.json')
         out = os.path.join(BASE, '个股推荐诊断', '推荐池.json')
@@ -52,6 +85,7 @@ def main():
     except Exception as e:
         ok = False
         print(f'[fail] recommend_pool.json: {e}')
+
     print('ALL_OK' if ok else 'SOME_FAILED')
 
 
