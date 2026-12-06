@@ -44,10 +44,14 @@
 ## 二、定时任务（4 个 automation，本地 GMT+8；时间以 rrule 为准）
 | 任务 | 触发 | id |
 |---|---|---|
-| 收盘报告 | 交易日 19:00 | aut_23f2aacdb001enyu9VjlJ1sWjo |
-| 政策舆情雷达 | 周一~四+周日 19:30 | aut_23f2aace6001LugJSm6ZgklCZR |
-| 个股推荐 | 周一~四+周日 20:00 | aut_2411c147a001gH622C2KZSzZhv |
-| 补偿任务 | 按 automation 配置 | aut_23f2aacee0015CxuAE6Yk63Skw |
+| 收盘报告 | 交易日 19:00（不变） | aut_23f2aacdb001enyu9VjlJ1sWjo |
+| 政策舆情雷达 | 周一~四+周日 **19:15** | aut_2497560fa001IXqHVOSFSmosD0 |
+| 个股推荐 | 周一~四+周日 **19:30** | aut_2497560fc0014c28AflTqpJbMi |
+| **周度策略**（新增 2026-12-06） | **周日 19:45** | aut_2497560ff001REV4x693eQ30jT |
+| 补偿任务 | 按 automation 配置（未动） | aut_23f2aacee0015CxuAE6Yk63Skw |
+
+> 2026-12-06 调整：雷达 19:30→**19:15**、推荐 20:00→**19:30**、收盘不变；新增「周度策略」周日 19:45。
+> automation 不支持改提示词，只能删除重建，所以雷达/推荐的 id 变了（运行记录归零，但 memory.md 历史仍沿用原 uuid 路径）。
 
 - 收盘=交易日；政策/推荐=周一~四+周日（周日为次周开盘前更新，周五六不跑）。
 - 「每日打包归档」21:00 定时任务已删除，不再自动打 zip。
@@ -128,3 +132,48 @@
 - 代码段白名单（`is_stock_code` / `isStockCode`，Py 与 Dart 各一份、保持一致）：沪 `600/601/603/605/688/689`、深 `000/001/002/003/300/301`、北交所 `430/83x/87x/88x/920`。
 - 双保险：① 白名单外的 6 位代码（ETF/LOF/基金/债券，如 `510300`、`487001`）与 5 位港股写法（`00700`/`700`）在 `resolve_code` 直接判「未能识别」；② 解析到代码但取不到有效行情（停牌/退市/非个股）时 `build_diagnosis` 返回「未查到有效行情」，不输出空壳档案。
 - 东财联想同步收紧：只收白名单代码，并继续用 `Classify` 噪音集合过滤。
+
+## 十三、通达信桥的能力边界（2026-12-05 实测校准）
+> 用户反馈「同一字段两个源数值不一样，有时是假数据」→ 逐项对比 8 只样本后定位并修复。
+
+- **结论：通达信只供行情，基本面回东财。**
+- 实测一致（可直接用）：价/昨收/开高低/涨跌幅/成交额/成交量(手)/总市值/流通市值/换手率/五档/K线/股本与财务原始科目。
+- 实测不一致（**禁止替代**）：
+  - `PE(TTM)`：000001 5.44 vs 4.53、688981 129.6 vs 113.5、920116 122.6 vs 236.3（差 48%）—— `tdxstat.cfg` 与东财 TTM 口径不同。
+  - `PB`：601398 0.75 vs 0.83、000001 0.42 vs 0.50、600036 0.77 vs 0.90 —— 净资产含少数股东权益 vs 归属母公司权益。
+  - `industry`：`block_hy.dat` 返回 0 字节，取不到。
+  - `board`：通达信给「沪市主板」、东财给「贵州板块」，**语义不同**。
+- **代码现状**
+  - 桥 `buildFundamental`：删除 `pe`/`pb` 输出；`board` 改名 `market_board`；新增 `suspended`、`volume_unit`、`total_shares`/`float_shares`；TDX 统计挪进 `stat{}`（带 `stat_date`，仅存档）。
+  - `app.py`：行情走桥；`e = em_stock(code) or {}`、`t = tencent_stock(code) or {}` 恒执行，PE/PB/行业/board 与接入前一致。
+  - Dart `QuoteService.quote()`：东财 → 通达信(行情) → 新浪。
+- **回归验证方法**：`python 个股推荐诊断/…` 用 `build_diagnosis` 与 `em_stock` 对拍 PE/PB/industry/board，8 只样本必须完全相等。
+
+
+## 十四、报告历史化 + 周度策略（2026-12-06）
+### 14.1 报告从「覆盖式」改成「可回看」
+- **收盘报告**：可看 **上周五 + 本周之内（周一~今天）** 的全部交易日。
+- **政策雷达**：可看 **最近 5 次更新**（滚动）。
+- **个股推荐 / 周度策略**：只保留最新一份，无日期条。
+- 规则实现：根目录 `report_index.py`
+  - `close_window()`：本周一往前推 3 天 = 上周五；只列窗口内**实际存在**的文件。
+  - `select()`：close 走窗口过滤、policy 取前 5、其余取 1。
+  - `resolve(base, kind, date8)`：按类型+日期取文件，不传日期取最新。
+- 上传（`push_cloud.py` 已重写）：
+  - 最新：`close.html` / `policy.html` / `recommend.html` / `weekly.html`（兼容旧客户端）
+  - 归档：`close-YYYYMMDD.html`、`policy-YYYYMMDD.html`（**只传索引窗口内的日期**，不搬更早历史）
+  - 索引：`reports_index.json`＝`{close:[], policy:[], recommend:[], weekly:[]}`，每项 `{date,label,file}`
+- 本地接口（`app.py`）：
+  - `GET /api/report_list?type=close|policy|recommend|weekly` → `{ok,type,items:[{date,label,file}]}`
+  - `GET /api/report_list`（不传 type）→ `{ok,reports:{...}}`
+  - `GET /report/<type>?date=YYYYMMDD`；不传 date 取最新
+  - `REPORT_DIRS` 新增 `weekly: ('周度策略','周度策略')`
+- 安卓端：`ReportServer.fetchReportList()` + `fetchHtml(type, date:)`；`ReportWebView` 顶部加日期胶囊条（只有多份时才显示），深色/竞速/无定时刷新等既有行为不变。
+
+### 14.2 新增「周度策略」模块（第五个标签页）
+- 触发：**周日 19:45**（`45 19 * * 0`），2026-12-06 起生效；当天不预生成内容。
+- 输入：周五收盘报告 / 周日推荐池 / 周日政策雷达（重点看**下周政策日历表**）/ 隔夜美股（含美股下周 23 小时交易制度）/ 周末国际局势。
+- 权重：收盘 15% + 推荐 20% + 雷达 25% + 周末外围 40%（体现在采信度与排序，不输出打分表）。
+- 输出：`周度策略/周度策略-YYYYMMDD.html`，固定 4 块 = 本周定调 / 周级别走势推演（乐观·中性·谨慎）/ 胜率前二的进场时机（**只写交易日，不写时间点**）/ 性价比排名 3~5 只建仓标的。
+- 页面：`lib/pages/weekly_page.dart`（type=`weekly`），底部导航新增「周策略」，共 5 个标签。
+- 规范：`A股收盘报告-完整提示词.md` 新增「第六部分 · 周度策略」与「五之二、报告的历史查看规则」。

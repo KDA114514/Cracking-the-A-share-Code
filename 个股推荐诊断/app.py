@@ -1,4 +1,4 @@
-import gzip, json, os, re, time, datetime, urllib.request, urllib.parse
+import gzip, json, os, re, sys, time, datetime, urllib.request, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from stock_kb import (ASOF, MARKET_CONTEXT, SECTOR_KB, STOCK_KB, NAME_MAP,
@@ -9,6 +9,9 @@ import tdx_bridge
 BASE = os.path.dirname(os.path.abspath(__file__))
 POOL = os.path.join(BASE, '推荐池.json')
 ROOT = os.path.dirname(BASE)
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+import report_index  # noqa: E402
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
       'Referer': 'https://quote.eastmoney.com/'}
@@ -1082,8 +1085,22 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(knowledge_payload())
         elif path == '/api/pool':
             self._serve_file(POOL, 'application/json; charset=utf-8')
+        elif path == '/api/report_list':
+            kind = (qs.get('type', [''])[0] or '').strip()
+            try:
+                if kind:
+                    data = report_index.select(ROOT, kind) if kind in report_index.REPORTS else []
+                    self._send(json.dumps({'ok': True, 'type': kind, 'items': data},
+                                          ensure_ascii=False))
+                else:
+                    self._send(json.dumps({'ok': True, 'reports': report_index.build(ROOT)},
+                                          ensure_ascii=False))
+            except Exception as e:
+                self._send(json.dumps({'ok': False, 'msg': f'索引读取失败：{e}'},
+                                      ensure_ascii=False))
         elif path.startswith('/report/'):
-            self._serve_report(path[len('/report/'):])
+            self._serve_report(path[len('/report/'):],
+                               (qs.get('date', [''])[0] or '').strip())
         else:
             self._send('not found', 'text/plain', 404)
 
@@ -1096,24 +1113,19 @@ class Handler(BaseHTTPRequestHandler):
 
     REPORT_DIRS = {'close': ('收盘报告', '收盘简报'),
                    'policy': ('政策舆情报告', '政策舆情雷达'),
-                   'recommend': ('个股推荐', '推荐池')}
+                   'recommend': ('个股推荐', '推荐池'),
+                   'weekly': ('周度策略', '周度策略')}
 
-    def _serve_report(self, kind):
+    def _serve_report(self, kind, date8=''):
         if kind not in self.REPORT_DIRS:
             self._send('未知报告类型', 'text/plain', 404)
             return
-        subdir, prefix = self.REPORT_DIRS[kind]
-        d = os.path.join(ROOT, subdir)
-        if not os.path.isdir(d):
-            self._send('报告目录不存在', 'text/plain', 404)
+        fp = report_index.resolve(ROOT, kind, date8 or None)
+        if not fp or not os.path.exists(fp):
+            self._send('报告尚未生成' if not date8 else f'没有 {date8} 的报告',
+                       'text/plain', 404)
             return
-        files = [f for f in os.listdir(d)
-                 if f.startswith(prefix) and f.endswith('.html')]
-        if not files:
-            self._send('报告尚未生成', 'text/plain', 404)
-            return
-        files.sort(reverse=True)
-        self._serve_file(os.path.join(d, files[0]), 'text/html; charset=utf-8')
+        self._serve_file(fp, 'text/html; charset=utf-8')
 
     def _recommend(self):
         if not os.path.exists(POOL):
