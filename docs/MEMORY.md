@@ -208,3 +208,25 @@ React+Tauri 重写（丢安卓/5 标签）、TS core（双写漂移）、替换 
 
 ### 15.6 版本
 Flutter `1.1.0+2`；app.py `APP_VERSION = 1.1.0`。
+
+
+## 十六、报告页脱离局域网（2026-12-06 · v1.1.1）
+### 16.1 故障现象
+手机用 5G（非局域网）打开「个股推荐」→ 一直显示「暂无个股推荐。请确认电脑端已运行启动.bat…」。
+
+### 16.2 根因
+`reports_index.json` 里 recommend 有一条 `{date:20261204}`；客户端据此把 `_sel` 设成 20261204，
+于是去取 `recommend-20261204.html`。但 `push_cloud.py` 对 recommend/weekly **只传固定名**
+`recommend.html` / `weekly.html`，没有按日期归档 → 404；本地 8765 又连不上 → 空态。
+
+### 16.3 修复
+- `lib/services/report_service.dart`：新增 `latestOnly = {'recommend','weekly'}`；
+  `fetchHtml` 对 latestOnly **忽略 date**，永远取 `<type>.html`；
+  `fetchReportList` 改为局域网 + COS 并发竞速（原来是先等本地 900ms 超时再问云端）。
+- `lib/pages/report_webview.dart`：latestOnly 类型**跳过日期列表请求**，直接取 HTML（少一次往返）。
+- `close_page / policy_page / recommend_page`：空态文案去掉「同一局域网」的要求，改为更新时间提示。
+- 版本 `1.1.0+2` → `1.1.1+3`。
+
+### 16.4 结论
+四个报告页（收盘/雷达/推荐/周策略）都能**纯公网**查看；局域网内自动走电脑端，外网自动走 COS。
+诊股（诊断页）仍需电脑端在线——它要用本地行情桥，无法云端化。
