@@ -56,25 +56,28 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
 
   return (
     <>
-      {view.items.length ? (
+      {view.items.length > 1 ? (
+        <div className="card">
+          <div className="datebar" role="tablist">
+            {view.items.map((item) => (
+              <button
+                key={item.date}
+                type="button"
+                role="tab"
+                aria-selected={view.date === item.date}
+                className={view.date === item.date ? 'datechip on' : 'datechip'}
+                onClick={() => view.selectDate(item.date)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {view.items.length && view.phase !== 'ready' ? (
         <div className="card">
           <p className="hint">{hint}</p>
-          {view.items.length > 1 ? (
-            <div className="datebar" role="tablist">
-              {view.items.map((item) => (
-                <button
-                  key={item.date}
-                  type="button"
-                  role="tab"
-                  aria-selected={view.date === item.date}
-                  className={view.date === item.date ? 'datechip on' : 'datechip'}
-                  onClick={() => view.selectDate(item.date)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          ) : null}
         </div>
       ) : null}
 
