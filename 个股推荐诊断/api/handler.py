@@ -10,6 +10,8 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler
 
 from core.config import APP_VERSION, BASE, POOL, ROOT, STARTED_AT, STATIC
+from core import logging_setup
+from core.logging_setup import log_access, log_exception
 
 import report_index  # noqa: E402  依赖上面把 ROOT 加入 sys.path
 
@@ -48,20 +50,28 @@ class Handler(BaseHTTPRequestHandler):
     def _serve_file(self, fp, ctype):
         if not os.path.exists(fp):
             self._send('not found', 'text/plain', 404)
-            return
+            return 404
         with open(fp, 'rb') as f:
             self._send(f.read(), ctype)
+        return 200
 
     # ---------- 请求 ----------
 
     def do_GET(self):
+        started = time.time()
+        status = 200
         try:
-            self._route()
+            status = self._route()
         except Exception as e:
+            status = 500
+            log_exception(self.path, e)
             try:
                 self._json({'ok': False, 'msg': f'服务内部错误：{e}'}, code=500)
             except Exception:
                 pass
+        finally:
+            log_access('GET', self.path, status or 200,
+                       (time.time() - started) * 1000)
 
     def do_OPTIONS(self):
         self.send_response(204)
@@ -80,10 +90,12 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/health':
             self._health()
         elif path in ('/', '/index.html'):
-            self._serve_file(os.path.join(STATIC, 'index.html'), 'text/html; charset=utf-8')
+            return self._serve_file(
+                os.path.join(STATIC, 'index.html'), 'text/html; charset=utf-8')
         elif path.startswith('/static/'):
             fp = os.path.join(BASE, path.lstrip('/').replace('/', os.sep))
-            self._serve_file(fp, 'text/css' if fp.endswith('.css') else 'application/javascript')
+            return self._serve_file(
+                fp, 'text/css' if fp.endswith('.css') else 'application/javascript')
         elif path == '/api/recommend':
             self._send(self._recommend())
         elif path == '/api/suggest':
@@ -95,13 +107,15 @@ class Handler(BaseHTTPRequestHandler):
         elif path == '/api/knowledge':
             self._knowledge()
         elif path == '/api/pool':
-            self._serve_file(POOL, 'application/json; charset=utf-8')
+            return self._serve_file(POOL, 'application/json; charset=utf-8')
         elif path == '/api/report_list':
             self._report_list(qs)
         elif path.startswith('/report/'):
-            self._serve_report(path[len('/report/'):], (qs.get('date', [''])[0] or '').strip())
+            return self._serve_report(
+                path[len('/report/'):], (qs.get('date', [''])[0] or '').strip())
         else:
             self._send('not found', 'text/plain', 404)
+            return 404
 
     # ---------- 各接口 ----------
 
@@ -168,13 +182,13 @@ class Handler(BaseHTTPRequestHandler):
         """
         if kind not in REPORT_DIRS:
             self._send('未知报告类型', 'text/plain', 404)
-            return
+            return 404
         fp = report_index.resolve(ROOT, kind, date8 or None)
         if not fp or not os.path.exists(fp):
             self._send('报告尚未生成' if not date8 else f'没有 {date8} 的报告',
                        'text/plain', 404)
-            return
-        self._serve_file(fp, 'text/html; charset=utf-8')
+            return 404
+        return self._serve_file(fp, 'text/html; charset=utf-8')
 
     def _recommend(self):
         if not os.path.exists(POOL):

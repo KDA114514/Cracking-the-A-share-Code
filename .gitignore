@@ -8,6 +8,7 @@ ths_gateway.json
 __pycache__/
 *.pyc
 server.log
+个股推荐诊断/logs/
 
 # —— Flutter / Android 构建产物 ——
 stock_diagnose/build/
