@@ -30,7 +30,8 @@ def setup():
     """幂等：重复调用只生效一次。返回该 logger。"""
     global _configured
     logger = logging.getLogger(LOG_NAME)
-    if _configured:
+    if _configured or logger.handlers:
+        _configured = True
         return logger
 
     level = _resolve_level()
