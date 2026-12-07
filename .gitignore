@@ -39,3 +39,11 @@ WindAlice-API Key/
 Thumbs.db
 
 stock_diagnose/android/build/
+
+# —— 行情服务构建产物与磁盘缓存 ——
+tdxserver/data/
+tdxserver/tdxserver.exe
+
+# —— Tauri 生成物 ——
+web/src-tauri/gen/
+web/src-tauri/target/
