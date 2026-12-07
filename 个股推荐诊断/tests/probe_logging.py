@@ -37,11 +37,11 @@ def hit(port, path):
 
 
 def main():
-    ok = serve(Handler, 8911)
-    boom = serve(BoomHandler, 8912)
-    hit(8911, '/health')
-    hit(8911, '/__missing__')
-    hit(8912, '/boom')
+    ok = serve(Handler, 18765)
+    boom = serve(BoomHandler, 18766)
+    hit(18765, '/health')
+    hit(18765, '/__missing__')
+    hit(18766, '/boom')
     ok.shutdown()
     boom.shutdown()
 
