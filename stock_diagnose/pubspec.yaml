@@ -1,0 +1,26 @@
+name: stock_diagnose
+description: A股诊股与推荐 App（诊断系统 + 推荐系统）
+publish_to: 'none'
+version: 1.3.4+12
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  fast_gbk: ^1.0.0
+  webview_flutter: ^4.7.0
+  shared_preferences: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^4.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/knowledge.json
+    - assets/recommend_pool.json

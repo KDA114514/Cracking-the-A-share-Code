@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>A股收盘报告 · 2026年12月1日（周二）</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+  :root{
+    --bg:#f5f6f8; --card:#ffffff; --ink:#1f2937; --sub:#6b7280; --line:#e5e7eb;
+    --up:#d43b3b; --down:#0a8f5b; --flat:#6b7280; --accent:#1a5fb4; --accent-bg:#eef4fb;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.65;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
+  .topbar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:6px 0 14px}
+  .brand{font-size:15px;font-weight:600}
+  .brand small{font-weight:400;color:var(--sub);margin-left:8px}
+  .tabs{display:flex;gap:8px}
+  .tab{padding:7px 16px;border-radius:8px;cursor:pointer;background:#fff;border:1px solid var(--line);color:var(--sub);font-weight:500;transition:.15s}
+  .tab.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tab:hover{opacity:.85}
+  .page{display:none}
+  .page.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .card h2{font-size:17px;margin-bottom:12px;padding-left:10px;border-left:4px solid var(--accent)}
+  .card h3{font-size:15px;margin:14px 0 8px;color:#111}
+  .muted{color:var(--sub);font-size:12.5px}
+  .up{color:var(--up);font-weight:600}
+  .down{color:var(--down);font-weight:600}
+  .flat{color:var(--flat)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line)}
+  th{background:#fafbfc;color:var(--sub);font-weight:600;white-space:nowrap}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  .grid{display:grid;gap:12px}
+  .g6{grid-template-columns:repeat(6,1fr)}
+  .g3{grid-template-columns:repeat(3,1fr)}
+  .g2{grid-template-columns:repeat(2,1fr)}
+  @media(max-width:760px){.g6{grid-template-columns:repeat(2,1fr)}.g3,.g2{grid-template-columns:1fr}}
+  .idx{border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center;background:#fafbfc}
+  .idx .nm{font-size:12.5px;color:var(--sub)}
+  .idx .px{font-size:22px;font-weight:700;margin:4px 0;font-variant-numeric:tabular-nums}
+  .idx .chg{font-size:13px;font-weight:600}
+  .idx .amt{font-size:11px;color:var(--sub);margin-top:3px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;margin-right:4px}
+  .tag.low{background:#e6f4ee;color:#0a8f5b}
+  .tag.mid{background:#fff4e5;color:#b06a00}
+  .tag.high{background:#fdeaea;color:#d43b3b}
+  .lead{background:var(--accent-bg);border:1px solid #d6e4f5;border-radius:10px;padding:14px 16px;margin-bottom:16px;font-size:14px}
+  .lead b{color:var(--accent)}
+  .minitoc{position:sticky;top:8px;z-index:20;background:rgba(255,255,255,.96);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:6px;backdrop-filter:blur(4px)}
+  .minitoc a{font-size:12px;color:var(--accent);text-decoration:none;padding:3px 9px;border-radius:6px;background:#eef4fb}
+  .minitoc a:hover{background:#dbe8f7}
+  html{scroll-behavior:smooth}
+  .sec{scroll-margin-top:64px}
+  .chartbox{width:100%;height:320px}
+  .kpi{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0}
+  .kpi .it{flex:1;min-width:120px;border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fafbfc}
+  .kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+  .kpi .l{font-size:12px;color:var(--sub)}
+  .divider{height:1px;background:var(--line);margin:16px 0}
+  .foot{font-size:12px;color:var(--sub);border-top:1px solid var(--line);margin-top:24px;padding-top:16px;line-height:1.8}
+  .note{font-size:12px;color:var(--sub);margin-top:8px}
+  .pill{display:inline-block;background:#eef2f7;color:#4b5563;border-radius:20px;padding:2px 10px;font-size:12px;margin:2px 2px 2px 0}
+  ul.clean{list-style:none}
+  ul.clean li{padding:5px 0;border-bottom:1px dashed var(--line)}
+  ul.clean li:last-child{border-bottom:none}
+  .src{font-size:11.5px;color:var(--sub)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">A股收盘报告 <small>2026年12月1日 · 周二 · 数据截至收盘</small></div>
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('brief')">每日简报</div>
+      <div class="tab" onclick="switchTab('deep')">每日深度分析</div>
+    </div>
+  </div>
+
+  <!-- ============ 标签页1 · 每日简报 ============ -->
+  <div class="page active" id="page-brief">
+
+    <div class="lead">
+      <b>一句话结论：</b>连涨两日后的首次系统性回调，科技成长回吐"大奇迹日"涨幅，资金高低切换至稀土/小金属/地产等低位方向。缩量回调（-4242亿）属良性技术整固，权重扛指数、成长补跌，非趋势反转。
+    </div>
+
+    <div class="card">
+      <h2>一、当日收盘速览</h2>
+      <div class="grid g6">
+        <div class="idx"><div class="nm">上证指数</div><div class="px down">3653.22</div><div class="chg down">-0.58%</div><div class="amt">成交 8872.96亿</div></div>
+        <div class="idx"><div class="nm">深证成指</div><div class="px down">11001.46</div><div class="chg down">-1.37%</div><div class="amt">成交 10122.68亿</div></div>
+        <div class="idx"><div class="nm">创业板指</div><div class="px down">2469.09</div><div class="chg down">-2.88%</div><div class="amt">成交 2179.83亿</div></div>
+        <div class="idx"><div class="nm">科创综指</div><div class="px down">1546.94</div><div class="chg down">-2.74%</div><div class="amt">成交 3124.63亿</div></div>
+        <div class="idx"><div class="nm">中证500</div><div class="px down">6496.36</div><div class="chg down">-1.16%</div><div class="amt">成交 3454.29亿</div></div>
+        <div class="idx"><div class="nm">中证1000</div><div class="px down">6195.44</div><div class="chg down">-1.11%</div><div class="amt">成交 3781.62亿</div></div>
+      </div>
+      <div class="note">注：中证500/中证1000 成交额为成分股口径（新浪 s_ 前缀接口，单位万元×10000 换算）。两市合计成交额约 1.90 万亿元，较上一交易日缩量约 4242 亿元。</div>
+    </div>
+
+    <div class="card">
+      <h2>二、领涨 / 领跌板块 TOP5</h2>
+      <div class="grid g2">
+        <div>
+          <h3 class="up">领涨板块</h3>
+          <table>
+            <tr><th>板块</th><th class="num">涨幅</th><th>领涨龙头</th></tr>
+            <tr><td>稀土</td><td class="num up">+10.00%</td><td>中国稀土、北方稀土</td></tr>
+            <tr><td>小金属</td><td class="num up">+3.12%</td><td>中国稀土</td></tr>
+            <tr><td>金属新材料</td><td class="num up">+3.70%</td><td>中科磁业(+20%)</td></tr>
+            <tr><td>磁性材料</td><td class="num up">+8.78%</td><td>中科磁业(+20%)</td></tr>
+            <tr><td>房地产服务</td><td class="num up">+3.79%</td><td>万科A、华远控股</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3 class="down">领跌板块</h3>
+          <table>
+            <tr><th>板块</th><th class="num">跌幅</th><th>备注</th></tr>
+            <tr><td>渔业</td><td class="num down">-6.43%</td><td>高位题材退潮</td></tr>
+            <tr><td>数字媒体</td><td class="num down">-5.65%</td><td>短剧/游戏走弱</td></tr>
+            <tr><td>影视院线</td><td class="num down">-4.66%</td><td>传媒退潮</td></tr>
+            <tr><td>通信（申万）</td><td class="num down">-3.55%</td><td>算力硬件分歧</td></tr>
+            <tr><td>电子（申万）</td><td class="num down">-2.32%</td><td>半导体/消费电子</td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>三、五大指数当日表现</h2>
+      <div id="chart-brief" class="chartbox"></div>
+    </div>
+
+    <div class="card">
+      <h2>四、市场情绪与赚钱效应</h2>
+      <div class="kpi">
+        <div class="it"><div class="v up">1533</div><div class="l">上涨家数</div></div>
+        <div class="it"><div class="v down">3904</div><div class="l">下跌家数</div></div>
+        <div class="it"><div class="v up">72</div><div class="l">涨停家数</div></div>
+        <div class="it"><div class="v down">18</div><div class="l">跌停家数</div></div>
+        <div class="it"><div class="v">1.90万亿</div><div class="l">两市成交额</div></div>
+        <div class="it"><div class="v down">-4242亿</div><div class="l">环比缩量</div></div>
+      </div>
+      <div class="note">赚钱效应明显收窄：前两日近5000家上涨、230余家涨停的普涨格局结束后，今日仅1533家上涨。连板晋级率降至10.27%，封板率63%。高位人气股大面积跌停（九阳股份、真视通、克来机电、冰山冷热等）。</div>
+    </div>
+
+    <div class="card">
+      <h2>五、机构与游资板块资金流向</h2>
+      <div class="grid g2">
+        <div>
+          <h3>机构（超大单 f66）</h3>
+          <table>
+            <tr><th>净流入 TOP</th><th class="num">金额</th></tr>
+            <tr><td>有色金属</td><td class="num up">+17.32亿</td></tr>
+            <tr><td>小金属</td><td class="num up">+15.51亿</td></tr>
+            <tr><td>稀土</td><td class="num up">+14.02亿</td></tr>
+            <tr><td>食品饮料</td><td class="num up">+7.13亿</td></tr>
+            <tr><td>被动元件</td><td class="num up">+4.92亿</td></tr>
+          </table>
+          <div class="note">机构净流出方向：电子（-69亿+）、通信、半导体同步净流出，新易盛单票净卖出超14亿居首。</div>
+        </div>
+        <div>
+          <h3>游资/大户（大单 f72）</h3>
+          <table>
+            <tr><th>净流入 TOP</th><th class="num">金额</th></tr>
+            <tr><td>被动元件</td><td class="num up">+4.95亿</td></tr>
+            <tr><td>金属新材料</td><td class="num up">+2.63亿</td></tr>
+            <tr><td>磁性材料</td><td class="num up">+1.98亿</td></tr>
+            <tr><td>房地产</td><td class="num up">+1.84亿</td></tr>
+            <tr><td>房地产开发</td><td class="num up">+1.43亿</td></tr>
+          </table>
+          <div class="note">游资大单撤离方向：基础化工、电子、通信设备等，与机构方向一致。</div>
+        </div>
+      </div>
+      <div class="lead" style="margin-top:12px">
+        <b>一句话结论：</b>机构与游资罕见地共同撤离高位科技（电子/通信/半导体），同步流入低位资源品（有色/稀土/小金属）与地产，形成"卖成长、买资源防御"的高度共振，资金高低切换信号明确。
+      </div>
+      <div class="note">近5个交易日累计（机构超大单 / 游资大单）：东方财富历史资金流接口（fflow/daykline）在取数时被限流，未能取得有效数据，按规范该区块不展示、不编造（数据截止日 2026-12-01）。</div>
+    </div>
+
+    <div class="card">
+      <h2>六、异动 / 龙头个股</h2>
+      <ul class="clean">
+        <li><b>涨停方向：</b>稀土永磁 14 分钟内封出一排涨停——中国稀土、北方稀土、盛和资源、中稀有色、中科磁业(20cm)、九菱科技(30cm)；房地产 万科A、华远控股、新大正；合成生物 蔚蓝生物、宁科生物。</li>
+        <li><b>跌停方向：</b>高位人气股补跌——九阳股份、真视通、克来机电、冰山冷热、好当家、利君股份、北纬科技等批量跌停。</li>
+        <li><b>连板梯队：</b>证通电子5连板，常山北明/拓维信息/安邦护卫/中嘉博创4连板。</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>七、当日重要消息面</h2>
+      <ul class="clean">
+        <li><b>工信部稀土管理条例实施细则落地</b>：明确加强稀土开采总量控制、严禁违规超采、推动行业兼并重组，供给端刚性约束强化，引爆稀土板块。（来源：财联社/中国基金报）</li>
+        <li><b>高盛大幅上调稀土供需缺口预测</b>：将2027年全球氧化镨钕供应缺口由约2400吨上调至6900吨，预计2026—2030连续五年供不应求。（来源：高盛研报/财联社）</li>
+        <li><b>刚果(金)暂停全部钴出口</b>：自11月30日起暂停钴出口以提振钴价，带动小金属情绪升温。（来源：财联社）</li>
+        <li><b>三星电机拒绝苹果MLCC降价要求</b>：MLCC交货周期延长至40周，涨价预期推动MLCC概念冲高。（来源：TrendForce/财联社）</li>
+      </ul>
+    </div>
+
+    <div class="card">
+      <h2>八、深度速览</h2>
+      <table>
+        <tr><th style="width:140px">维度</th><th>结论</th></tr>
+        <tr><td>估值水位</td><td><span class="tag low">低</span>沪深300、中证500/1000 偏低估；<span class="tag high">偏高</span>科创50（PE十年分位63%）；<span class="tag mid">中</span>创业板指（约39%）</td></tr>
+        <tr><td>次日研判</td><td>缩量回调后进入方向选择期，关注量能能否守住1.8万亿、稀土/半导体主线能否接力；中期季度级修复逻辑未变</td></tr>
+        <tr><td>外围速览</td><td>隔夜美股三大指数收涨（纳指+1.45%、费半+2.74%、存储股大涨），但中概金龙-1.49%；港股恒指-0.44%、恒生科技-2.31%</td></tr>
+        <tr><td>流动性</td><td>10Y美债4.94%持平、2Y升至4.76%，12月加息预期升温；美元偏强</td></tr>
+        <tr><td>博主速览</td><td>李大霄：调整或已结束、防守反击一触即发；养心解盘：良性调整、非趋势反转；水皮/鳄鱼派/Fire定投当日无署名观点</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ============ 标签页2 · 每日深度分析 ============ -->
+  <div class="page" id="page-deep">
+    <div class="minitoc">
+      <a href="#sec1">① 主板收盘</a><a href="#sec2">② 权重构成</a><a href="#sec3">③ 资金流向</a><a href="#sec4">④ 近5日成交</a><a href="#sec5">⑤ 情绪流动性</a><a href="#sec6">⑥ 板块涨跌</a><a href="#sec7">⑦ 领涨跌龙头</a><a href="#sec8">⑧ 异动封板</a><a href="#sec9">⑨ 全球流动性</a><a href="#sec10">⑩ 消息面</a><a href="#sec11">⑪ 外围映射</a><a href="#sec12">⑫ 估值水位</a><a href="#sec13">⑬ 博主总结</a>
+    </div>
+
+    <div class="card sec" id="sec1">
+      <h2>① 六大主板收盘速览</h2>
+      <table>
+        <tr><th>指数</th><th class="num">收盘</th><th class="num">涨跌额</th><th class="num">涨跌幅</th><th class="num">成交额</th></tr>
+        <tr><td>上证指数</td><td class="num">3653.22</td><td class="num down">-21.27</td><td class="num down">-0.58%</td><td class="num">8872.96亿</td></tr>
+        <tr><td>深证成指</td><td class="num">11001.46</td><td class="num down">-152.28</td><td class="num down">-1.37%</td><td class="num">10122.68亿</td></tr>
+        <tr><td>创业板指</td><td class="num">2469.09</td><td class="num down">-73.09</td><td class="num down">-2.88%</td><td class="num">2179.83亿</td></tr>
+        <tr><td>科创综指(000680)</td><td class="num">1546.94</td><td class="num down">-43.61</td><td class="num down">-2.74%</td><td class="num">3124.63亿</td></tr>
+        <tr><td>中证500(000905)</td><td class="num">6496.36</td><td class="num down">-76.37</td><td class="num down">-1.16%</td><td class="num">3454.29亿</td></tr>
+        <tr><td>中证1000(000852)</td><td class="num">6195.44</td><td class="num down">-69.56</td><td class="num down">-1.11%</td><td class="num">3781.62亿</td></tr>
+      </table>
+      <div class="note">来源：新浪财经 hq.sinajs.cn（获取时间 2026-12-01 18:57）。科创50指数收跌3.54%报1371.68点（新浪另口径）。</div>
+    </div>
+
+    <div class="card sec" id="sec2">
+      <h2>② 代表性权重构成与资金方向</h2>
+      <table>
+        <tr><th>指数</th><th>主要权重板块</th><th>当日资金方向</th></tr>
+        <tr><td>上证指数</td><td>银行、食品饮料、石油石化、非银金融</td><td>权重红利托底，银行/煤炭/油气逆势收红，跌幅最小</td></tr>
+        <tr><td>深证成指</td><td>电子、医药、家电、白酒</td><td>电子净流出，成长承压，白酒异动护盘</td></tr>
+        <tr><td>创业板指</td><td>电力设备、通信、电子、医药</td><td>算力硬件/半导体大票调整，跌幅最深</td></tr>
+        <tr><td>科创综指</td><td>半导体、医药、高端制造</td><td>半导体产业链缩量回调，科创50跌超3%</td></tr>
+        <tr><td>中证500</td><td>工业、材料、医药、信息技术</td><td>相对抗跌，资源品/周期补位</td></tr>
+        <tr><td>中证1000</td><td>中小盘成长、专精特新</td><td>高位人气股补跌，小盘风格承压</td></tr>
+      </table>
+      <div class="lead" style="margin-top:12px"><b>资金流动特征分析：</b>风险偏好显著回落，资金从高估值成长（科创/创业板）切向低估值防御（红利/资源）。估值维度上，科创50 PE分位偏高、沪深300/中证500偏低，形成"卖贵买便宜"的经典高低切换；市值维度上，权重抗跌、小微盘补跌，说明并非系统性出逃，而是场内结构再平衡。</div>
+    </div>
+
+    <div class="card sec" id="sec3">
+      <h2>③ 机构与游资板块资金流向</h2>
+      <div class="grid g2">
+        <div>
+          <h3>机构（超大单 f66）净流入/净流出 TOP5</h3>
+          <table>
+            <tr><th>净流入 TOP</th><th class="num">金额</th></tr>
+            <tr><td>有色金属</td><td class="num up">+17.32亿</td></tr>
+            <tr><td>小金属</td><td class="num up">+15.51亿</td></tr>
+            <tr><td>稀土</td><td class="num up">+14.02亿</td></tr>
+            <tr><td>食品饮料</td><td class="num up">+7.13亿</td></tr>
+            <tr><td>被动元件</td><td class="num up">+4.92亿</td></tr>
+          </table>
+          <div class="divider"></div>
+          <table>
+            <tr><th>净流出 TOP（方向）</th><th class="num">备注</th></tr>
+            <tr><td>电子</td><td class="num down">-69亿+</td></tr>
+            <tr><td>通信</td><td class="num down">净流出</td></tr>
+            <tr><td>半导体</td><td class="num down">净流出</td></tr>
+            <tr><td>传媒</td><td class="num down">净流出</td></tr>
+            <tr><td>消费电子</td><td class="num down">净流出</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3>游资/大户（大单 f72）净流入/净流出 TOP5</h3>
+          <table>
+            <tr><th>净流入 TOP</th><th class="num">金额</th></tr>
+            <tr><td>被动元件</td><td class="num up">+4.95亿</td></tr>
+            <tr><td>金属新材料</td><td class="num up">+2.63亿</td></tr>
+            <tr><td>磁性材料</td><td class="num up">+1.98亿</td></tr>
+            <tr><td>房地产</td><td class="num up">+1.84亿</td></tr>
+            <tr><td>房地产开发</td><td class="num up">+1.43亿</td></tr>
+          </table>
+          <div class="divider"></div>
+          <table>
+            <tr><th>净流出 TOP（方向）</th><th class="num">备注</th></tr>
+            <tr><td>基础化工</td><td class="num down">净流出</td></tr>
+            <tr><td>电子</td><td class="num down">净流出</td></tr>
+            <tr><td>通信设备</td><td class="num down">净流出</td></tr>
+            <tr><td>传媒</td><td class="num down">净流出</td></tr>
+            <tr><td>半导体设备</td><td class="num down">净流出</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="lead" style="margin-top:12px"><b>资金分歧/共振研判：</b>今日机构与游资呈现高度<b>共振</b>——同步撤离电子/通信/半导体高位科技，同步流入有色/稀土/小金属资源品与地产。这种"卖成长、买资源防御"的单向切换，与11月30日"卖防御、买进攻"形成镜像，说明两日反弹后的筹码兑现是集体行为而非个别调仓。</div>
+      <div class="note">趋势性资金累计（近5/20/60日）：东方财富历史资金流接口（fflow/daykline）取数时被限流，连续多轮重试（含换主机、IPv6、绕代理）均未取得有效数据，按规范该趋势区块整块不做、不编造（数据截止日 2026-12-01）。</div>
+    </div>
+
+    <div class="card sec" id="sec4">
+      <h2>④ 六大主板近5日成交额变化</h2>
+      <div id="chart-amount" class="chartbox"></div>
+      <table style="margin-top:10px">
+        <tr><th>指数</th><th class="num">今日成交额</th><th class="num">环比（vs 11-30）</th><th>量能状态</th></tr>
+        <tr><td>上证指数</td><td class="num">8872.96亿</td><td class="num down">-18.96%</td><td>缩量</td></tr>
+        <tr><td>深证成指</td><td class="num">10122.68亿</td><td class="num down">—</td><td>缩量（历史K线未取）</td></tr>
+        <tr><td>创业板指</td><td class="num">2179.83亿</td><td class="num down">—</td><td>缩量</td></tr>
+        <tr><td>科创综指</td><td class="num">3124.63亿</td><td class="num down">—</td><td>缩量</td></tr>
+        <tr><td>中证500</td><td class="num">3454.29亿</td><td class="num down">—</td><td>缩量（估算）</td></tr>
+        <tr><td>中证1000</td><td class="num">3781.62亿</td><td class="num down">—</td><td>缩量（估算）</td></tr>
+      </table>
+      <div class="note">上证近5日成交额（东财 push2his）：11-23 7385亿 → 11-24 7719亿 → 11-25 6527亿 → 11-26 6133亿 → 11-27 9298亿 → 11-30 10948亿 → 12-01 8873亿。深证/创业板等历史K线接口当日限流未返回，环比标注"查不到"。中证500/中证1000 为成分股口径估算值。</div>
+    </div>
+
+    <div class="card sec" id="sec5">
+      <h2>⑤ 情绪与流动性参照表</h2>
+      <table>
+        <tr><th>参照指数/板块</th><th class="num">当日涨跌幅</th><th>量比状态</th></tr>
+        <tr><td>银行</td><td class="num up">+0.79%</td><td>平量（红利防御托底）</td></tr>
+        <tr><td>石油石化</td><td class="num up">+0.67%</td><td>平量</td></tr>
+        <tr><td>黄金（贵金属）</td><td class="num">—</td><td>高位震荡（查不到当日）</td></tr>
+        <tr><td>煤炭</td><td class="num up">+0.84%</td><td>平量</td></tr>
+        <tr><td>证券</td><td class="num">—</td><td>缩量（查不到当日）</td></tr>
+        <tr><td>通信设备</td><td class="num down">-3.55%</td><td>缩量（算力分歧）</td></tr>
+        <tr><td>半导体</td><td class="num down">-2.32%</td><td>缩量（高位回调）</td></tr>
+      </table>
+      <div class="note">量比<1缩量、≈1平量、>1放量。红利/资源防御方向平量甚至走强，成长方向缩量回调，资金偏好明显偏向确定性。</div>
+    </div>
+
+    <div class="card sec" id="sec6">
+      <h2>⑥ 当日板块/题材概念 TOP5 涨跌幅榜</h2>
+      <div class="grid g2">
+        <div>
+          <h3 class="up">涨幅榜 TOP5</h3>
+          <table>
+            <tr><th>板块/概念</th><th class="num">涨幅</th></tr>
+            <tr><td>稀土</td><td class="num up">+10.00%</td></tr>
+            <tr><td>磁性材料</td><td class="num up">+8.78%</td></tr>
+            <tr><td>小金属</td><td class="num up">+3.12%</td></tr>
+            <tr><td>房地产服务</td><td class="num up">+3.79%</td></tr>
+            <tr><td>金属新材料</td><td class="num up">+3.70%</td></tr>
+          </table>
+        </div>
+        <div>
+          <h3 class="down">跌幅榜 TOP5</h3>
+          <table>
+            <tr><th>板块/概念</th><th class="num">跌幅</th></tr>
+            <tr><td>渔业</td><td class="num down">-6.43%</td></tr>
+            <tr><td>数字媒体</td><td class="num down">-5.65%</td></tr>
+            <tr><td>影视院线</td><td class="num down">-4.66%</td></tr>
+            <tr><td>短剧/游戏</td><td class="num down">-4%上下</td></tr>
+            <tr><td>AI视频/机器人</td><td class="num down">-3%上下</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="note">来源：东方财富 clist + 财联社/雪球收评交叉。稀土/小金属为"供给收缩+缺口上修"主线，传媒/短剧/游戏为高位题材集中退潮。</div>
+    </div>
+
+    <div class="card sec" id="sec7">
+      <h2>⑦ 领涨 / 领跌龙头（去重）</h2>
+      <div class="grid g2">
+        <div>
+          <h3 class="up">领涨龙头</h3>
+          <ul class="clean">
+            <li>九菱科技（北交所）30cm 涨停 · 稀土永磁</li>
+            <li>中科磁业 20cm 涨停 · 磁性材料</li>
+            <li>北方稀土、中国稀土、盛和资源、中稀有色、宁波韵升 · 稀土永磁</li>
+            <li>万科A、华远控股、新大正 · 房地产</li>
+            <li>蔚蓝生物、宁科生物 · 合成生物</li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="down">领跌龙头</h3>
+          <ul class="clean">
+            <li>九阳股份、真视通、克来机电、冰山冷热 · 高位人气股</li>
+            <li>好当家、利君股份、北纬科技 · 高位补跌</li>
+            <li>新易盛（单票净卖出超14亿）· 光通信</li>
+            <li>寒武纪、华虹宏力、峰岹科技 · 半导体权重</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card sec" id="sec8">
+      <h2>⑧ 异动个股走势细节与封板强度</h2>
+      <table>
+        <tr><th>个股</th><th>方向</th><th>封板强度</th><th>细节</th></tr>
+        <tr><td>九菱科技</td><td>30cm涨停</td><td><span class="tag high">强</span></td><td>北交所稀土，14分钟封板潮核心</td></tr>
+        <tr><td>中科磁业</td><td>20cm涨停</td><td><span class="tag high">强</span></td><td>磁材龙头，午后直线拉升</td></tr>
+        <tr><td>中国稀土/北方稀土</td><td>涨停</td><td><span class="tag high">强</span></td><td>资源端涨价弹性，13:54-14:08连封</td></tr>
+        <tr><td>万科A</td><td>涨停</td><td><span class="tag mid">中</span></td><td>地产权重，前11月销售降幅收窄催化</td></tr>
+        <tr><td>双星新材</td><td>涨停</td><td><span class="tag mid">中</span></td><td>MLCC概念，但板块多数炸板</td></tr>
+        <tr><td>九阳股份</td><td>跌停</td><td><span class="tag high">强</span></td><td>情绪龙头开盘即跌停，10天6板后崩塌</td></tr>
+        <tr><td>真视通/克来机电</td><td>跌停</td><td><span class="tag high">强</span></td><td>重点监控名单，高位补跌</td></tr>
+      </table>
+      <div class="note">封板率63%、炸板38家，连板晋级率降至10.27%，高位股亏钱效应显著扩散，短线情绪退潮但未至冰点。</div>
+    </div>
+
+    <div class="card sec" id="sec9">
+      <h2>⑨ 全球流动性 / 情绪锚定（近1月走势·中期研判）</h2>
+      <table>
+        <tr><th>锚定指标</th><th>近1月方向性研判（不给涨跌幅）</th></tr>
+        <tr><td>美元指数(DXY)</td><td>偏强震荡，处于104上方高位，对新兴市场风险偏好形成压制</td></tr>
+        <tr><td>10Y美债收益率</td><td>高位徘徊于4.94%附近，中期维持高位，压制成长股估值</td></tr>
+        <tr><td>2Y美债收益率</td><td>由4.69%升至4.76%，反映12月加息预期升温</td></tr>
+        <tr><td>VIX恐慌指数</td><td>11月美股剧烈波动后回落，恐慌情绪有所缓和</td></tr>
+        <tr><td>布伦特原油</td><td>高位震荡，高盛预计2027年底80美元，资源品情绪支撑</td></tr>
+        <tr><td>现货黄金</td><td>高位强势，避险+抗通胀需求支撑，贵金属板块保持活跃</td></tr>
+      </table>
+      <div class="lead" style="margin-top:12px"><b>研判：</b>全球流动性处于"美元强、美债高、加息预期升温"的偏紧格局，压制高估值成长股；但资源品（原油/黄金/稀土）在供给收缩+避险逻辑下独立走强。A股资金相应从成长切向资源+红利防御，与全球流动性环境高度共振。关键变量为12月8-9日美联储议息会议与12月中央经济工作会议。</div>
+    </div>
+
+    <div class="card sec" id="sec10">
+      <h2>⑩ 当日消息面（路透/彭博）+ 后续关注</h2>
+      <ul class="clean">
+        <li><b>工信部稀土管理条例实施细则：</b>加强总量控制、严禁超采、推动兼并重组，供给端刚性约束强化。</li>
+        <li><b>高盛稀土缺口上修：</b>2027年氧化镨钕缺口2400→6900吨，2026-2030连续五年供不应求。</li>
+        <li><b>刚果(金)暂停钴出口：</b>11月30日起暂停全部钴出口提振钴价，小金属情绪升温。</li>
+        <li><b>三星电机拒绝苹果MLCC降价：</b>MLCC交货周期延长至40周，涨价预期升温。</li>
+        <li><b>地产销售边际改善：</b>中指研究院，前11月百强房企销售额27730.7亿，同比降幅收窄0.4个百分点。</li>
+        <li><b>摩根大通上调茅台评级：</b>至超配，目标价1800元，白酒午后异动。</li>
+        <li><b>深交所重点监控：</b>九阳股份、真视通列入名单，高位人气股集体退潮。</li>
+      </ul>
+      <div class="lead" style="margin-top:12px"><b>政策导向判断：</b>今日无新增重大政策（稀土条例为既有政策细则落地，属兑现而非增量），更多是供给端催化与情绪轮动。短期利好有限、兑现风险需警惕，尤其稀土板块若仅为脉冲则不宜追高。</div>
+    </div>
+
+    <div class="card sec" id="sec11">
+      <h2>⑪ 外围市场锚定（科技巨头·A股映射）</h2>
+      <table>
+        <tr><th>外围科技/资产</th><th>表现</th><th>A股映射板块</th></tr>
+        <tr><td>英伟达(NVDA)</td><td>+1.37%（11月累跌超25%）</td><td>AI算力、CPO、光模块</td></tr>
+        <tr><td>SK海力士/美光/西部数据</td><td>+6.66%/+6.73%/+10.11%</td><td>存储、半导体</td></tr>
+        <tr><td>费城半导体指数</td><td>+2.74%</td><td>半导体设备、材料</td></tr>
+        <tr><td>Anthropic</td><td>+15.86%</td><td>AI应用、大模型</td></tr>
+        <tr><td>Lumentum/Coherent</td><td>COHR +8.41%</td><td>光通信、光器件</td></tr>
+        <tr><td>台积电(TSM)</td><td>+3%以上</td><td>半导体代工、晶圆</td></tr>
+        <tr><td>纳斯达克中国金龙</td><td>-1.49%</td><td>中概、港股科技</td></tr>
+      </table>
+      <div class="note">隔夜美股AI/存储链大涨（纳指+1.45%、费半+2.74%），摩根士丹利宣布对半导体恢复看多，但A股今日半导体/算力反而缩量回调，映射传导短期失效，主因是A股两日暴涨后的获利兑现主导，非基本面变化。</div>
+    </div>
+
+    <div class="card sec" id="sec12">
+      <h2>⑫ 估值水位（高/中/低）</h2>
+      <table>
+        <tr><th>指数/板块</th><th>估值水位</th><th>说明</th></tr>
+        <tr><td>沪深300</td><td><span class="tag low">低</span></td><td>PE十年分位约6%，风险溢价率3.38%处历史均值上方</td></tr>
+        <tr><td>中证500</td><td><span class="tag low">低</span></td><td>PE分位约59%但PB仅49%，整体偏低</td></tr>
+        <tr><td>中证1000</td><td><span class="tag low">低</span></td><td>PE分位约34%、PB分位约9%，小盘估值低</td></tr>
+        <tr><td>创业板指</td><td><span class="tag mid">中</span></td><td>PE十年分位约39%，从前期极低分位回升</td></tr>
+        <tr><td>科创50</td><td><span class="tag high">偏高</span></td><td>PE十年分位约63%、PB约74%，科技反弹后估值回升</td></tr>
+        <tr><td>全市场</td><td><span class="tag low">低</span></td><td>全A PE 27.0，十年分位20.7%，仍处偏低区间</td></tr>
+      </table>
+      <h3 style="margin-top:16px">低估 & 高估 指数/板块 TOP5 排行榜</h3>
+      <div class="grid g2">
+        <div>
+          <table>
+            <tr><th>低估 TOP5（PE十年分位）</th><th class="num">分位</th></tr>
+            <tr><td>证券公司</td><td class="num">0.9%</td></tr>
+            <tr><td>全指金融</td><td class="num">3.3%</td></tr>
+            <tr><td>中证A500</td><td class="num">5.5%</td></tr>
+            <tr><td>沪深300</td><td class="num">6.2%</td></tr>
+            <tr><td>全指消费</td><td class="num">6.3%</td></tr>
+          </table>
+        </div>
+        <div>
+          <table>
+            <tr><th>高估 TOP5（PE十年分位）</th><th class="num">分位</th></tr>
+            <tr><td>红利低波100</td><td class="num">81.6%</td></tr>
+            <tr><td>中证红利</td><td class="num">72.2%</td></tr>
+            <tr><td>中证军工</td><td class="num">71.6%</td></tr>
+            <tr><td>上证50</td><td class="num">68.9%</td></tr>
+            <tr><td>科创50</td><td class="num">63.4%</td></tr>
+          </table>
+        </div>
+      </div>
+      <div class="note">来源：微信公众号估值表（数据截至2026-12-01收盘，自算口径）+ 网易/金十期讯周报（沪深300 PE十年分位70%/PB26%等）。分位仅用于排序参考，正文水位只给高/中/低。</div>
+    </div>
+
+    <div class="card sec" id="sec13">
+      <h2>⑬ 股评博主收盘总结</h2>
+      <table>
+        <tr><th>博主</th><th>当日观点</th><th>来源/时点</th></tr>
+        <tr><td>李大霄</td><td>调整或已结束，"防守反击一触即发"；强调120日均线与半年线支撑、沪深300估值14倍，认为市场即将转暖（注：检索到的最新署名观点，部分指数点位为历史旧文口径，已剔除过时数据）</td><td>中新经纬/历史署名（当日无明确新发署名文）</td></tr>
+        <tr><td>养心解盘</td><td>「12.1收评——良性调整」：量能19176亿缩量4296亿，是11月底暴力反弹后首次系统性回调，触发因素为获利兑现+12月美联储加息预期；属良性技术整固、非趋势反转，季度级修复逻辑未变，调整不宜跌破MA20；主线关注华为昇腾与国产芯片</td><td>东方财富财富号（当日16:27发布，署名）</td></tr>
+        <tr><td>水皮</td><td>当日无署名收评（二次检索仍未命中"水皮杂谈"当日文章）</td><td>未检索到</td></tr>
+        <tr><td>鳄鱼派</td><td>当日检索到东财财富号多篇匿名复盘（如"2026.12.1复盘收评"：预判回踩正确、稀土系量化脉冲"一日游"勿追、科技大票承接稳反弹未结束、大盘或横盘半月），但页面未标注"鳄鱼派"署名，无法确认作者身份，故不张冠李戴</td><td>财富号匿名复盘（署名无法确认）</td></tr>
+        <tr><td>Fire定投</td><td>当日无署名观点（二次检索结果仍为海外FIRE理财内容，与本号无关）</td><td>未检索到</td></tr>
+      </table>
+      <div class="note">养心解盘已按规范检索当日最新观点并命中（财富号署名）。李大霄当日无明确新发署名文章，采用可确证历史观点并注明口径。水皮/Fire定投二次检索仍未命中当日署名文章。鳄鱼派：东财财富号当日有多篇风格相似的匿名复盘，但均未标注"鳄鱼派"署名，无法确认作者身份，故如实标"署名无法确认"、不张冠李戴。</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <b>免责声明：</b>本报告由 AI 基于公开信息（新浪财经、东方财富、财联社、中新经纬、雪球、券商研报等）自动整理生成，数据可能存在延迟或口径差异（涨停跌停家数存在主板/全市场口径之别），仅供信息参考，<b>不构成任何投资建议或个股推荐</b>。所有行情数据均有延迟，非盘中时段返回收盘数据。投资有风险，决策需谨慎，据此操作风险自担。<br>
+    数据来源：新浪财经（指数收盘，获取时间 2026-12-01 18:57）· 东方财富（板块资金流/上证近5日K线）· 财联社/中新经纬/雪球（涨跌家数、涨停跌停、板块、消息面）· 微信公众号估值表（估值分位，截至12-01）。
+  </div>
+</div>
+
+<script>
+function switchTab(name){
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.remove('active')});
+  document.querySelectorAll('.page').forEach(function(p){p.classList.remove('active')});
+  if(name==='brief'){document.querySelectorAll('.tab')[0].classList.add('active');document.getElementById('page-brief').classList.add('active');}
+  else{document.querySelectorAll('.tab')[1].classList.add('active');document.getElementById('page-deep').classList.add('active');}
+  window.scrollTo(0,0);
+}
+
+// 五大指数当日表现图
+var chartBrief = echarts.init(document.getElementById('chart-brief'));
+chartBrief.setOption({
+  grid:{left:50,right:20,top:30,bottom:40},
+  xAxis:{type:'category',data:['上证指数','深证成指','创业板指','中证500','中证1000'],axisLabel:{fontSize:12}},
+  yAxis:{type:'value',axisLabel:{formatter:'{value}%'}},
+  series:[{
+    type:'bar',
+    data:[
+      {value:-0.58,itemStyle:{color:'#0a8f5b'}},
+      {value:-1.37,itemStyle:{color:'#0a8f5b'}},
+      {value:-2.88,itemStyle:{color:'#0a8f5b'}},
+      {value:-1.16,itemStyle:{color:'#0a8f5b'}},
+      {value:-1.11,itemStyle:{color:'#0a8f5b'}}
+    ],
+    label:{show:true,position:'top',formatter:function(p){return p.value+'%';},color:'#0a8f5b',fontWeight:'bold'},
+    barWidth:42
+  }]
+});
+
+// 近5日成交额分组柱状图
+var chartAmount = echarts.init(document.getElementById('chart-amount'));
+chartAmount.setOption({
+  tooltip:{trigger:'axis'},
+  legend:{data:['上证指数','深证成指','创业板指','科创综指','中证500','中证1000'],top:0,textStyle:{fontSize:11}},
+  grid:{left:60,right:20,top:40,bottom:40},
+  xAxis:{type:'category',data:['11-23','11-24','11-25','11-26','11-27','11-30','12-01']},
+  yAxis:{type:'value',name:'成交额(亿)'},
+  series:[
+    {name:'上证指数',type:'bar',data:[7385,7719,6527,6133,9298,10948,8873],itemStyle:{color:'#1a5fb4'}},
+    {name:'深证成指',type:'bar',data:[null,null,null,null,null,null,10123],itemStyle:{color:'#3b82f6'}},
+    {name:'创业板指',type:'bar',data:[null,null,null,null,null,null,2180],itemStyle:{color:'#f59e0b'}},
+    {name:'科创综指',type:'bar',data:[null,null,null,null,null,null,3125],itemStyle:{color:'#8b5cf6'}},
+    {name:'中证500',type:'bar',data:[null,null,null,null,null,null,3454],itemStyle:{color:'#10b981'}},
+    {name:'中证1000',type:'bar',data:[null,null,null,null,null,null,3782],itemStyle:{color:'#f43f5e'}}
+  ]
+});
+
+window.addEventListener('resize',function(){chartBrief.resize();chartAmount.resize();});
+</script>
+</body>
+</html>

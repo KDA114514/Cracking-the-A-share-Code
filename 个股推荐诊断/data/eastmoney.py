@@ -1,0 +1,140 @@
+# -*- coding: utf-8 -*-
+"""东方财富数据源：搜索联想、个股行情、估值/行业、F10 行业、行业板块排行单页。
+
+所有函数失败都返回空值（[] / {} / None），不向上抛异常。
+"""
+import json
+import time
+import urllib.parse
+
+from core.config import UA
+from core.codes import is_stock_code, market_of, secid_of
+from core.net import http_get
+
+
+def em_suggest_multi(keyword, count=20):
+    """东方财富搜索联想：返回候选列表 [{name,code,market,classify}]。
+
+    只收 A 股（6 位）；港股已下线（2026-12-05 用户要求），期货/美股 OTC/ADR 等噪音一律过滤。
+    """
+    try:
+        url = ('https://searchapi.eastmoney.com/api/suggest/get?input='
+               + urllib.parse.quote(keyword)
+               + '&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=' + str(count))
+        d = json.loads(http_get(url, {'Referer': 'https://www.eastmoney.com/'}))
+        rows = ((d.get('QuotationCodeTable') or {}).get('Data') or [])
+        out = []
+        seen = set()
+        # 噪音类别：期货/美股OTC/基金/板块/可转债等一律排除
+        noise = {'HKSTOCKF', 'OTCBB', 'OTCFUND', 'BK', 'BC', 'CFF', 'SF', 'EF',
+                 'FF', 'ZS', 'ZQ', 'HJ', 'WH', 'FUND', 'ETF', 'TRUST', '34', 'INDEX'}
+        for it in rows:
+            cls = it.get('Classify') or ''
+            code = str(it.get('Code') or '').strip()
+            name = (it.get('Name') or '').strip()
+            if not name or cls in noise:
+                continue
+            if not is_stock_code(code):
+                continue
+            # A股主板(0/3/6) + 科创板(688) + 北交所(4/8/9)
+            key = ('a', code)
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({'name': name, 'code': key[1], 'market': key[0], 'classify': cls})
+        return out
+    except Exception:
+        return []
+
+
+def em_suggest(keyword):
+    """兼容旧调用：优先返回 A 股 6 位代码。"""
+    for it in em_suggest_multi(keyword):
+        if it['market'] == 'a':
+            return it['code']
+    return None
+
+
+def em_stock(code, tries=3):
+    """东财个股估值/行业快照：{total_mv,float_mv,industry,board,pe,pb,name}。"""
+    for _ in range(tries):
+        try:
+            d = json.loads(http_get(
+                f"http://push2.eastmoney.com/api/qt/stock/get?secid={secid_of(code)}"
+                f"&fields=f43,f57,f58,f116,f117,f127,f128,f162,f167"))
+            data = d.get('data') or {}
+
+            def x2(v):
+                try:
+                    return float(v) / 100.0
+                except Exception:
+                    return None
+            return {'total_mv': data.get('f116'), 'float_mv': data.get('f117'),
+                    'industry': data.get('f127') or '', 'board': data.get('f128') or '',
+                    'pe': x2(data.get('f162')), 'pb': x2(data.get('f167')),
+                    'name': data.get('f58') or ''}
+        except Exception:
+            time.sleep(0.5)
+    return {}
+
+
+def em_quote(code, tries=2):
+    """东财个股行情（A股/科创板/北交所，UTF-8 JSON）。新浪缺价时兜底。"""
+    for _ in range(tries):
+        try:
+            d = json.loads(http_get(
+                f"http://push2.eastmoney.com/api/qt/stock/get?secid={secid_of(code)}"
+                f"&fields=f43,f44,f45,f46,f47,f48,f57,f58,f60"))
+            data = d.get('data') or {}
+
+            def x(v):
+                try:
+                    return float(v) / 100.0
+                except Exception:
+                    return None
+            price = x(data.get('f43'))
+            prev = x(data.get('f60'))
+            if price is None or prev is None or price <= 0 or prev <= 0:
+                continue
+            return {'name': data.get('f58') or '', 'code': data.get('f57') or code,
+                    'price': price, 'prev_close': prev,
+                    'open': x(data.get('f46')) or price,
+                    'high': x(data.get('f44')) or price,
+                    'low': x(data.get('f45')) or price,
+                    'volume': data.get('f47'), 'amount': data.get('f48'),
+                    'chg': price - prev, 'chg_pct': (price - prev) / prev * 100,
+                    'date': '', 'time': '', 'market': market_of(code)}
+        except Exception:
+            time.sleep(0.4)
+    return None
+
+
+def f10_industry(code):
+    """东财 F10 公司概况里的行业（东财 push2 没给行业时兜底）。"""
+    try:
+        pref = 'SH' if code[0] == '6' else 'SZ'
+        d = json.loads(http_get(
+            f"https://emweb.securities.eastmoney.com/PC_HSF10/CompanySurvey/PageAjax?code={pref}{code}",
+            {'Referer': 'https://emweb.securities.eastmoney.com/'}))
+        jbzl = (d.get('jbzl') or [{}])[0]
+        em2016 = jbzl.get('EM2016') or ''
+        return {'industry3': em2016, 'industry_short': em2016.split('-')[-1] if em2016 else '',
+                'csrc': jbzl.get('INDUSTRYCSRC1') or ''}
+    except Exception:
+        return {}
+
+
+def sector_page(po, pz=10):
+    """东财行业板块排行单页。po=1 降序（领涨），po=0 升序（领跌）。"""
+    url = ("http://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=" + str(pz) +
+           "&po=" + str(po) + "&np=1&fltt=2&invt=2&fid=f3&fs=m:90+t:2"
+           "&fields=f3,f12,f14")
+    txt = http_get(url, UA)
+    diff = ((json.loads(txt).get('data') or {}).get('diff') or [])
+    rows = []
+    for d in diff:
+        v = d.get('f3')
+        if isinstance(v, (int, float)) and d.get('f14'):
+            rows.append((d['f14'].strip(), float(v)))
+    rows.sort(key=lambda x: x[1], reverse=(po == 1))
+    return rows

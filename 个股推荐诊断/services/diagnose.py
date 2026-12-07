@@ -1,0 +1,253 @@
+# -*- coding: utf-8 -*-
+"""诊断主流程：行情 + 估值/行业 + 档案 → 三部分长文。
+
+原则：
+- 行情：通达信桥优先（价/量/额），失败回退新浪 / 东财。
+- 估值/行业/板块：始终走东财（失败靠腾讯兜底），不用通达信口径。
+- 档案：本地 STOCK_KB → 动态画像 → 行业口径（见 services.knowledge）。
+"""
+import datetime
+import re
+
+import tdx_bridge
+from core.codes import valid_code
+from core.config import DISCLAIMER
+from data.bridge import bridge_indices
+from data.eastmoney import em_quote, em_stock, f10_industry
+from data.sina import sina_indices, sina_stock
+from data.tencent import tencent_stock
+from services.knowledge import classify_mv, fmt_yi, load_kb
+from services.market import _sector_hit, build_market_env, sector_rank
+from services.suggest import resolve_code
+from stock_kb import ASOF, MARKET_CONTEXT, STOCK_KB
+
+
+def build_diagnosis(text):
+    r = resolve_code(text)
+    if not r:
+        return {'ok': False, 'msg': f'未能识别「{text}」。可输入股票名称或 6 位 A 股代码（如 贵州茅台 / 600519）。'}
+    code, matched, resolve_src, mkt = r
+
+    if not valid_code(code):
+        return {'ok': False, 'msg': f'解析到的代码 {code} 不是有效的 6 位 A 股代码。'}
+    # 通达信桥只负责【行情】——价/量/额/五档/K线，这部分实测与新浪、腾讯完全一致，
+    # 但 PE、PB、行业、板块它给不了，或者口径与东财不一致（实测 PE 最多差 48%、
+    # 银行股 PB 因净资产含少数股东权益差 18%），所以估值与分类一律回东财。
+    b = tdx_bridge.stock(code)
+    if b and (b.get('price') or 0) > 0:
+        q = {k: b.get(k) for k in ('name', 'code', 'price', 'prev_close', 'open',
+                                   'high', 'low', 'volume', 'amount', 'chg',
+                                   'chg_pct', 'date', 'time', 'suspended')}
+        q['date'] = q.get('date') or datetime.datetime.now().strftime('%Y-%m-%d')
+        q['time'] = q.get('time') or datetime.datetime.now().strftime('%H:%M:%S')
+        q['volume_unit'] = b.get('volume_unit') or '手'
+        if b.get('suspended'):
+            # 停牌：桥里把 chg/chg_pct 置空，这里补成 0 保证下游格式化不炸，并留标记
+            q['chg'] = q.get('chg') or 0.0
+            q['chg_pct'] = q.get('chg_pct') or 0.0
+            q['suspended'] = True
+    else:
+        q = sina_stock(code)
+        # 北交所老代码（4/8 开头）新浪常返回 0 价，用东财行情兜底
+        if not q or (q.get('price') or 0) <= 0:
+            q = em_quote(code)
+        if q:
+            q['volume_unit'] = '股'
+    # 估值/行业/板块：始终走东财（失败再靠腾讯兜底），与接入通达信之前完全一致
+    e = em_stock(code) or {}
+    t = tencent_stock(code) or {}
+    industry = e.get('industry') or ''
+    if not industry:
+        f10 = f10_industry(code)
+        industry = f10.get('industry_short') or f10.get('industry3') or ''
+    if not industry:
+        industry = '（未获取）'
+
+    if not q or (q.get('price') or 0) <= 0:
+        return {'ok': False,
+                'msg': f'{code} 未查到有效行情。请确认是 A 股个股代码'
+                       f'（6 位；688 科创板、4/8/9 北交所），ETF/基金/债券不支持诊断。'}
+
+    name = (q or {}).get('name') or matched or e.get('name') or STOCK_KB.get(code, {}).get('name') or code
+    name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
+
+    total_mv = e.get('total_mv') or t.get('total_mv')
+    float_mv = e.get('float_mv') or t.get('float_mv')
+    pe = e.get('pe') if e.get('pe') is not None else t.get('pe')
+    pb = e.get('pb') if e.get('pb') is not None else t.get('pb')
+    turnover = t.get('turnover')
+    if turnover is None and float_mv and q:
+        turnover = (q.get('amount') or 0) / float_mv * 100
+    amp = t.get('amp')
+    if amp is None and q and q.get('prev_close') and q.get('high') and q.get('low'):
+        amp = (q['high'] - q['low']) / q['prev_close'] * 100
+
+    def pe_level():
+        if pe is None:
+            return '未知'
+        if pe <= 0:
+            return '亏损'
+        if pe <= 15:
+            return '低'
+        if pe <= 30:
+            return '中'
+        if pe <= 50:
+            return '偏高'
+        return '高'
+
+    meta = {'pe': pe, 'pb': pb, 'total_mv': total_mv, 'float_mv': float_mv,
+            'industry': industry, 'board': e.get('board') or '—',
+            'pe_level': pe_level(), 'mv_class': classify_mv(total_mv),
+            'turnover': turnover, 'amp': amp}
+
+    kb, deep, mode = load_kb(code, name, industry, meta)
+
+    # 指数：优先通达信桥（一次取全，不走公网反爬），失败回退新浪
+    market = bridge_indices() or sina_indices(
+        ['sh000001', 'sz399001', 'sz399006',
+         'sh000905', 'sh000852', 'sh000300'])
+    env_date, env_style, market_note = build_market_env(market, q)
+    hot, cold, sec_src = sector_rank()
+
+    part1 = _part1(kb, q, meta, market, market_note, deep, env_date, env_style,
+                   hot, cold, sec_src)
+    part2 = _part2(kb, q, meta, deep)
+    part3 = _part3(kb, q, meta, deep)
+
+    return {
+        'ok': True, 'code': code, 'name': name, 'deep': deep, 'kb_mode': mode,
+        'resolve': resolve_src, 'matched': matched,
+        'quote': q,
+        'extra': {'industry': industry, 'board': meta['board'],
+                  'total_mv': fmt_yi(total_mv), 'float_mv': fmt_yi(float_mv),
+                  'pe': pe, 'pb': pb, 'pe_level': meta['pe_level'],
+                  'turnover': round(turnover, 2) if turnover else None,
+                  'mv_class': meta['mv_class'],
+                  'amp': round(amp, 2) if amp else None},
+        'part1': part1, 'part2': part2, 'part3': part3,
+        'market': market,
+        'market_env': {'date': env_date, 'style': env_style, 'note': market_note,
+                       'hot': hot, 'cold': cold, 'sector_src': sec_src},
+        'asof': (f"{q['date']} {q['time']}" if q and q.get('date')
+                 else f"档案资料截至 {ASOF}"),
+        'kb_sources': kb.get('sources', []),
+    }
+
+
+def _q_snapshot(q, meta):
+    if not q:
+        return ('实时行情未获取（可能非交易时段或接口限流），'
+                '以下价格相关的短线判断请务必以行情终端为准；档案与逻辑部分不受影响。')
+    tag = '停牌/无成交，以下为最近成交价：' if q.get('suspended') else ''
+    return tag + (
+            f"现价 {q['price']:.2f} 元（{q['chg']:+.2f} / {q['chg_pct']:+.2f}%），"
+            f"昨收 {q['prev_close']:.2f}、今开 {q['open']:.2f}，"
+            f"最高/最低 {q['high']:.2f}/{q['low']:.2f}，成交额 {fmt_yi(q['amount'])}，"
+            f"换手率 {meta['turnover']:.2f}%" if meta.get('turnover') is not None else
+            f"现价 {q['price']:.2f} 元（{q['chg_pct']:+.2f}%），成交额 {fmt_yi(q['amount'])}")
+
+
+# ---- 第一部分：市场行为影响 ----
+def _mainline_hint(industry, name, hot=None, cold=None):
+    """按最新板块涨跌排行判断个股所属行业是否处在资金主线。"""
+    hot = hot or []
+    cold = cold or []
+    h = _sector_hit(industry, hot)
+    if h:
+        return (f"{name} 所属「{h[0]}」板块今日领涨（{h[1]:+.2f}%），"
+                f"正处在资金主线方向。")
+    c = _sector_hit(industry, cold)
+    if c:
+        return (f"{name} 所属「{c[0]}」板块今日领跌（{c[1]:+.2f}%），"
+                f"短线承压，需等资金回流。")
+    if industry and industry not in ('未获取', '—'):
+        return (f"{name} 所属「{industry}」不在今日领涨/领跌前列，"
+                f"跟随大盘与板块自身节奏，缺少板块级合力。")
+    return f"{name} 所属行业未获取，主线定位以板块资金流为准。"
+
+
+def _sector_note(hot, cold, src=''):
+    if not hot and not cold:
+        return '板块排行未获取'
+    seg = []
+    if hot:
+        seg.append('领涨 ' + '、'.join(f"{n} {c:+.2f}%" for n, c in hot[:3]))
+    if cold:
+        seg.append('领跌 ' + '、'.join(f"{n} {c:+.2f}%" for n, c in cold[:2]))
+    return '；'.join(seg) + (f"（{src}，最新时点）" if src else '')
+
+
+def _part1(kb, q, meta, market, market_note, deep, env_date=None, env_style=None,
+           hot=None, cold=None, sec_src=''):
+    L = []
+    L.append(f"【市场环境】{env_date or MARKET_CONTEXT['date']} {market_note}；"
+             f"{env_style or MARKET_CONTEXT['style']}。")
+    L.append(f"【板块温度】{_sector_note(hot, cold, sec_src)}。")
+    L.append(f"【主线定位】{_mainline_hint(meta['industry'], kb['name'], hot, cold)}")
+    L.append(f"【个股当日】{_q_snapshot(q, meta)}。行业 {meta['industry']}，"
+             f"总市值 {fmt_yi(meta['total_mv'])}（{meta['mv_class']}）、"
+             f"PE {meta['pe'] if meta['pe'] is not None else '—'}（{meta['pe_level']}水位）。")
+    return L
+
+
+# ---- 第二部分：自身炒作逻辑 ----
+def _part2(kb, q, meta, deep):
+    L = []
+    L.append(f"【一句话本质】{kb['one_liner']}")
+    L.append(f"【标签】{kb['tag']}")
+    L.append(f"【产业链】{kb['chain']}")
+    L.append(f"【利润空间】{kb['profit']}")
+    L.append(f"【想象力】{kb['imagination']}")
+    L.append(f"【客户/股东】{kb['anchor']}")
+    L.append("【驱动】" + "".join(f"（{i+1}）{d}。" for i, d in enumerate(kb.get('driver', []))))
+    L.append(f"【明牌度】{kb['bright']}")
+    L.append(f"【弹性】{kb['elasticity']}")
+    L.append(f"【指数关联】{kb['index_link']}")
+    L.append(f"【资金参与】{kb['capital']}")
+    L.append(f"【板块位置】{kb['peer']}")
+    L.append(f"【估值位置】{kb['position']}"
+             + (f" 实时：{_q_snapshot(q, meta)}。" if q else ""))
+    L.append("【风险】" + "".join(f"（{i+1}）{r}。" for i, r in enumerate(kb.get('risk', []))))
+    L.append("【来源】" + '；'.join(kb.get('sources', [])) + f"（数据截止 {ASOF}）")
+    return L
+
+
+# ---- 第三部分：短线交易策略 ----
+def _part3(kb, q, meta, deep):
+    L = []
+    chg = q['chg_pct'] if q else None
+    if chg is None:
+        pos = '无法判定（实时行情未获取）'
+        pos_note = '请以行情终端确认位置后再套用下方情景。'
+    elif chg >= 6:
+        pos = '强势启动 / 接近高位加速'
+        pos_note = '远离 5 日线且放量，追高赔率变差，重点是次日承接。'
+    elif chg >= 2:
+        pos = '偏强启动（趋势中继或右侧确认）'
+        pos_note = '需确认放量突破与板块资金同步净流入。'
+    elif chg > -2:
+        pos = '震荡整固 / 方向未明'
+        pos_note = '正常换手，不宜无信号加仓。'
+    else:
+        pos = '走弱 / 下跌反抽待验证'
+        pos_note = '5 日线下方无量的反弹通常是反抽而非反转。'
+
+    L.append(f"【当前位置】{pos}。{pos_note}")
+    L.append(f"【策略基调】{kb['strategy']}")
+    L.append(f"【估值约束】PE {meta['pe'] if meta['pe'] is not None else '—'}（{meta['pe_level']}）、"
+             f"总市值 {fmt_yi(meta['total_mv'])}（{meta['mv_class']}）、行业 {meta['industry']}。")
+
+    hi = f"{q['high']:.2f}" if q else '今日高点'
+    lo = f"{q['low']:.2f}" if q else '今日低点'
+    L.append(f"【强势延续】放量站稳 {hi} 上方且板块资金续净流入 → 持仓续持，空仓只用 10-20% 试错仓参与，"
+             f"止损放 {lo} 或 5 日线；换手 >15% 且放量滞涨先减一半。")
+    L.append(f"【震荡整固】缩量横盘、不破 {lo} → 维持底仓，以 5/10 日线为生命线；"
+             f"连续 3-5 日不涨（时间止损）则降仓换主线。")
+    L.append(f"【走弱破位】放量跌破 {lo}，或催化证伪 / 板块转弱 / 锚定龙头负反馈 → "
+             f"短线离场，等回踩 MA20/MA60 再评估；不补仓摊薄。")
+
+    L.append("【分仓】试错 10-20% → 确认 +20-30% → 加仓 +20-30%；重仓 >70% 仅「极强势 + 大盘支持」同时成立才考虑。")
+    L.append("【失效】" + "".join(f"（{i+1}）{r}；" for i, r in enumerate(kb.get('risk', [])[:3])) +
+             "或板块资金持续净流出、锚定龙头负反馈。任一触发按走弱破位处理。")
+    L.append(DISCLAIMER)
+    return L

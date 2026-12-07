@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>个股推荐池 · 2026年12月3日（周四）</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--ink:#1f2937;--sub:#6b7280;--line:#e5e7eb;
+        --up:#d43b3b;--down:#0a8f5b;--accent:#1a5fb4;--accent-bg:#eef4fb;}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.72;font-size:14px}
+  .wrap{max-width:1080px;margin:0 auto;padding:16px 20px 60px}
+  .topbar{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;padding:6px 0 14px}
+  .brand{font-size:17px;font-weight:700}
+  .brand small{font-weight:400;color:var(--sub);margin-left:8px;font-size:12.5px}
+  .meta{font-size:12px;color:var(--sub);text-align:right}
+  .lead{background:var(--accent-bg);border:1px solid #d6e4f5;border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  .lead .concl{font-size:15px;font-weight:600;line-height:1.8;margin-bottom:10px}
+  .lead b{color:var(--accent)}
+  .lead ol{margin:8px 0 0 20px}
+  .lead li{margin-bottom:9px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px 20px;margin-bottom:16px}
+  .card h2{font-size:17px;margin-bottom:12px;padding-left:10px;border-left:4px solid var(--accent);color:#111}
+  .card h3{font-size:15px;margin:14px 0 8px;color:#111}
+  .up{color:var(--up);font-weight:600}
+  .down{color:var(--down);font-weight:600}
+  .muted{color:var(--sub);font-size:12.5px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+  th{background:#fafbfc;color:var(--sub);font-weight:600;white-space:nowrap}
+  .cathead{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:4px}
+  .cathead b{font-size:16px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:6px;font-size:12px;font-weight:600;color:#fff}
+  .c1{background:#0a8f5b}.c2{background:#b06a00}.c3{background:#d43b3b}.c4{background:#1a5fb4}
+  .item{border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;background:#fff}
+  .item h3{margin:0 0 8px;font-size:15px;color:#111;line-height:1.55}
+  .item h3 .code{color:var(--sub);font-size:12.5px;font-weight:400;margin-left:4px}
+  .item h3 .px{font-size:13px;margin-left:6px}
+  .tag{display:inline-block;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:600;background:#eef2f9;color:#1a5fb4;margin-bottom:8px}
+  .kv{margin:6px 0;font-size:13px}
+  .kv .k{color:var(--sub);font-weight:600;margin-right:6px}
+  .src{font-size:11.5px;color:var(--sub);margin-top:8px;line-height:1.7}
+  .note{font-size:12px;color:var(--sub);margin-top:8px}
+  .warn{background:#fff8f0;border:1px solid #f3d9b5;border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.85}
+  .disclaimer{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:12.5px;color:#4b5563;line-height:1.9}
+  .foot{font-size:12px;color:var(--sub);border-top:1px solid var(--line);margin-top:24px;padding-top:16px;line-height:1.85}
+  /* 目录 */
+  .mini-toc{position:sticky;top:8px;z-index:40;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:16px;display:flex;flex-wrap:wrap;gap:5px}
+  .mini-toc a{font-size:12px;color:var(--sub);background:#f0f2f5;padding:3px 10px;border-radius:12px;white-space:nowrap}
+  .mini-toc a:hover{background:var(--accent);color:#fff}
+  /* 可折叠股票条目 */
+  .item h3{cursor:pointer}
+  .item h3::before{content:'▾ ';color:var(--sub)}
+  .item.closed h3::before{content:'▸ '}
+  .item.closed .tag,.item.closed .kv,.item.closed .src{display:none}
+  /* 顶部标题 / 目录折叠按钮 */
+  .fold-btn{font-size:12px;line-height:1;color:var(--sub);background:#fff;border:1px solid var(--line);border-radius:14px;padding:6px 11px;cursor:pointer;font-family:inherit}
+  .fold-btn:hover{color:var(--accent);border-color:#c9d6e6}
+  .topbar.hdr-closed .meta,.topbar.hdr-closed .brand small{display:none}
+  .mini-toc .toc-btn{font-size:12px;font-weight:700;color:var(--accent);background:#e7edf6;border:1px solid var(--line);border-radius:12px;padding:3px 10px;cursor:pointer;font-family:inherit}
+  .mini-toc.toc-closed a{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">个股推荐池<small>2026年12月3日 · 周四 · 数据截至 12-03 收盘</small></div>
+    <div class="meta">更新时点：2026-12-03 21:45（GMT+8）<br>共 4 类 / 12 只标的（类型 3、4 今日更新）</div>
+    <button class="fold-btn" id="hdrBtn" type="button">收起标题 ▲</button>
+  </div>
+  <div class="mini-toc">
+    <button class="toc-btn" type="button">目录 ▾</button>
+    <a href="#lead">首屏结论</a>
+    <a href="#cat1">类型1 错杀</a>
+    <a href="#cat2">类型2 预期</a>
+    <a href="#cat3">类型3 右侧</a>
+    <a href="#cat4">类型4 短线</a>
+    <a href="#rules">更新规则</a>
+    <a href="#sources">来源清单</a>
+  </div>
+  <div class="lead" id="lead">
+    <div class="concl">一句话结论：今天的主线是<b>「高位算力退潮、低位特种化工接棒」</b>——但真正值得记的不是「化工涨停潮」这个明牌，而是<b>电子特气作为「断供即停」的卡脖子材料，被中国特种化工集团这份连注册资本、业务范围都还没披露的公告，直接把估值锚抬上去了</b>。中船特气当日主力净流入 5.45 亿、20cm 涨停，是政策 β + 业绩 α + 资金三重共振最硬的一只。</div>
+    <ol>
+      <li><b>右侧主线（类型 3）落在化工与设备端：</b>中国特种化工集团组建（国资委 12-02 公告）引爆电子特气与民爆两条链。电子特气概念主力净流入 20.20 亿、民爆概念 +5.57%/+5.03 亿，中船特气（营收 +94%、归母 +169%）、江南化工（唯一确定性公告 + 20 日持续吸筹）是两条链各自最硬的核心。</li>
+      <li><b>确定性最高的一笔（类型 4）在指数调样：</b>政策雷达把 12-11/12-14 两轮指数调样列为「被动配置缺口被系统性补上」——科创 50 覆盖率一次性跳升 20 个百分点，挂钩 ETF 约 1529 亿 + 750 亿。仕佳光子当日逆势 +2.44%、主力大单净流入 1.17 亿、散户净流出 1.35 亿，是「刚性、非价格敏感买盘」的典型痕迹。</li>
+      <li><b>口径必须分列、不能静默择一：</b>同样是「涨停潮」，中船特气 10 日主力仍净流出 2.28 亿（5 连阳超买）、易普力近 20 日主力净流出（单日流入）——「当日主力净流入」与「近 20 日趋势」方向相反时，本文一律分别标注时点，把趋势净流出作为「事件驱动而非中期订单兑现」的证据。</li>
+    </ol>
+    <div class="muted" style="margin-top:10px">本期为<b>周四例行更新</b>：按设计规范，类型 1 / 2 仅每周日晚更新（本次保留 12-02 原有内容与 updatedAt，不覆盖）；类型 3 / 4 每次运行更新，本次基于当日《收盘简报》《政策舆情雷达》上游语境重新选股。</div>
+  </div>
+  <div class="card">
+    <h2>更新依据与数据口径</h2>
+    <table>
+      <tr><th style="width:130px">依据</th><th>内容</th></tr>
+      <tr><td>今日收盘点评</td><td>收盘报告/收盘简报-20261203.html（2026-12-03 生成）</td></tr>
+      <tr><td>政策舆论雷达</td><td>政策舆情报告/政策舆情雷达-20261203.html（滚动48小时窗口，截止 2026-12-03 19:30）</td></tr>
+      <tr><td>行情时点</td><td>westock-data / 新浪财经 hq.sinajs.cn 结构化行情，时点 2026-12-03 收盘</td></tr>
+      <tr><td>外部检索</td><td>domain_search 多源检索（官方文件 / 券商研报 / 公司公告 / 东财 clist / NeoData 板块资金）+ 政策雷达原文链接</td></tr>
+      <tr><td>更新类型</td><td>周四例行更新。类型1/类型2 仅周日更新（本次保留 12-02 结果）；类型3/类型4 每次运行更新，本次重新选股。</td></tr>
+    </table>
+    <div class="note">数据源降级说明：本会话无已连接的金融行情类 MCP，按路由降级为 domain_search 多源检索 + 官方文件/券商研报/公司公告核验，行情由 westock / 新浪财经提供；所有关键数据均标注来源与时点，二次转述数据标「需核实原文」。</div>
+  </div>
+  <div class="card" id="cat1">
+    <div class="cathead"><div><span class="badge c1">类型 1</span> <b>错杀·尚处左侧配置区间</b></div>
+    <span class="muted">更新于 2026-12-02 · 每周日晚更新（本次未更新，沿用 12-02 结果）</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：不追求确定性，重点是资金尚未为「错杀行为 + 潜在预期」买单</div>
+    <div class="item">
+      <h3>国电南瑞<span class="code">（600406）</span><span class="px down">24.26 元 / -0.57%</span></h3>
+      <div class="tag">政策链条最短、当日反而没涨的错杀</div>
+      <div class="kv"><span class="k">推荐理由</span>12-01《虚拟电厂参与电力市场交易工作指引》（发改办能源〔2026〕814号）落地，12-02 虚拟电厂板块指数 +2.07%、主力净流入 9.18 亿（近5日 +24.22 亿）。但政策链条最短、省级调度主站市占率约 60%、已承建山西/山东/宁夏等 9 省平台及 10 余家运营商系统的国电南瑞，当日反而 -0.57%、换手仅 0.49%、量比 0.84。被买的是弹性小票，被卖的是「排他条款 → 省级注册与出清系统升级」这条最短链路的龙头——资金还没为它买账。PE-TTM 23.38、PB 3.71、股息率 2.57%，总市值 1948.5 亿。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>各省电力交易中心注册细则与首批聚合单元名单（窗口 1 个月 - 2 个季度）；辅助服务市场新增虚拟电厂报价品种</div>
+      <div class="kv"><span class="k">风险</span>1948 亿市值弹性有限；虚拟电厂业务营收占比低，短期属估值驱动；12-02 沪深300 -0.15%、权重环境整体走弱</div>
+      <div class="src">来源：政策雷达 2026-12-02（发改办能源〔2026〕814号）；中原证券/中金公司/东方财富研究中心 2026-12-02；westock 行情，时点 2026-12-02 收盘</div>
+    </div>
+    <div class="item">
+      <h3>圣泉集团<span class="code">（605589）</span><span class="px up">28.72 元 / +1.92%</span></h3>
+      <div class="tag">非粮路线唯一百万吨级投产，仍被按树脂股定价</div>
+      <div class="kv"><span class="k">推荐理由</span>《生物制造产业发展&quot;十五五&quot;规划》（工信部联规〔2026〕227号）把「非粮原料生产使用量占比超 15%」写成 2030 年硬指标，并点名秸秆、玉米芯、蔗渣、林业废弃物及 CO/甲醇等一碳路线。A 股唯一把秸秆纤维素/半纤维素/木质素三素分离跑通到百万吨级商业化投产的是它（大庆项目，全球首个）。但 12-01 市场炒的是蔚蓝生物(603739) 三连板这类「标题受益」，12-02 合成生物退潮（凯赛生物 -2.81%、川宁生物 -4.14%），它只 +1.92%；60 日 -25.71%、年内仅 +3.87%，2026H1 生物质产品收入 5.42 亿、占营收 8.90%，市场仍按合成树脂股定价。PE-TTM 26.82、PB 2.18。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>省级「十五五」生物制造专项规划与 10 个 500 亿集群名单（1 个季度内）；非粮路线产品进入首批新材料保险补偿目录</div>
+      <div class="kv"><span class="k">风险</span>生物质业务仅占营收 8.90%，短期业绩仍由树脂周期主导；券商提示 15% 指标现实兑现可能仅约 5%；非粮下游盈利模型待验证</div>
+      <div class="src">来源：工信部联规〔2026〕227号；政策雷达 2026-12-02；中信证券/华安证券 2026-12-01 研报；公司 2026 中报主营构成；新浪财经行情，时点 2026-12-02 收盘</div>
+    </div>
+    <div class="item">
+      <h3>林洋能源<span class="code">（601222）</span><span class="px down">4.93 元 / -0.80%</span></h3>
+      <div class="tag">PB 0.66 + 股息 3.9% 的「卖铲人」，板块普涨里零关注</div>
+      <div class="kv"><span class="k">推荐理由</span>《指引》要求「虚拟电厂—聚合单元—聚合资源」分层注册、调节能力分级与计量结算，智能电表与用户侧采集终端是「可测、可控、可计量」的硬件前提——不管哪家运营商抢到资源，终端都得装，属规则落地本身受益的「卖铲人」。但 12-02 板块 +2.07%、主力净流入 9.18 亿的普涨里，它 -0.80%、量比 0.83、换手 0.80%，完全未被资金关注。智能电表市占率行业前三，PB 0.66、股息率(TTM) 3.9%、PE-TTM 30.92、总市值 100.6 亿，是四类里估值安全垫最厚的一只。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>各省注册细则里的计量/终端改造招标；《指引》明确的通信与网络安全配套要求落地</div>
+      <div class="kv"><span class="k">风险</span>电表招标价格竞争压制毛利；智能电表业务与虚拟电厂概念的业绩关联度需核实；低弹性在板块行情中大概率跑输</div>
+      <div class="src">来源：政策雷达 2026-12-02；东方财富研究中心/券商产业链梳理 2026-12-02；westock 与新浪财经行情，时点 2026-12-02 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="cat2">
+    <div class="cathead"><div><span class="badge c2">类型 2</span> <b>炒作逻辑与预期未充分兑现</b></div>
+    <span class="muted">更新于 2026-12-02 · 每周日晚更新（本次未更新，沿用 12-02 结果）</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：重点是不确定性——预期还没结束、逻辑还没完全明牌</div>
+    <div class="item">
+      <h3>凯赛生物<span class="code">（688065）</span><span class="px down">36.28 元 / -2.81%</span></h3>
+      <div class="tag">研发强度唯一越过 5% 红线，第二曲线尚未放量</div>
+      <div class="kv"><span class="k">推荐理由</span>规划把「重点生产企业研发投入强度达 5%」写成门槛，它 2026 前三季研发 2.06 亿 / 营收 28.38 亿 = 7.25%，是 A 股少数明确越过红线的合成生物平台；太原已建成秸秆制乳酸产业化示范线。但第二曲线生物基聚酰胺 2026H1 收入仅 1.08 亿、占比 5.66%、10 万吨产能利用率不足 10%，「非粮路线 + 120 项标准话语权」这两层预期都还没坐实。12-02 板块退潮日 -2.81%、量比 1.61 放量下跌，正说明预期既没结束也没兑现。PE-TTM 41.08、PB 1.46、年内 -26.48%；2026 前三季营收 28.38 亿(+11.51%)、归母 5.27 亿(+16.93%)、经营现金流 6.17 亿(+125.8%)。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>省级集群名单；太原秸秆制乳酸示范线规模化落地；聚酰胺产能利用率与 2.83 万吨库存去化</div>
+      <div class="kv"><span class="k">风险</span>行业普遍增收不增利，Q3 毛利率已降至 32.57%；PE 41 倍已计入较多政策预期；券商已下调 2026-2028 归母预测至 7.15/8.15/9.61 亿</div>
+      <div class="src">来源：《科创板日报》2026-10-30 三季报报道；公司 2026 三季报与投资者互动平台 2026-10-27；工信部联规〔2026〕227号；政策雷达 2026-12-02；westock 行情，时点 2026-12-02 收盘</div>
+    </div>
+    <div class="item">
+      <h3>恒实科技<span class="code">（300513）</span><span class="px up">5.83 元 / +3.19%</span></h3>
+      <div class="tag">业务纯度最高、亏损无安全垫的纯「不确定性」</div>
+      <div class="kv"><span class="k">推荐理由</span>排他条款「同一聚合资源在同一合同周期内仅可与一家运营商确立调节服务或电能量代理关系」把分散负荷变成「先签先得」的稀缺资源，谁先有省级项目台账谁就有护城河。它是虚拟电厂业务纯度最高的标的之一，已落地 8 个省级项目、较早实现市场化交易盈利且不依赖电网体系。但公司仍亏损（PE-TTM -2.69）、总市值仅 18.3 亿、12-02 换手 2.82% 量比 0.99 未见大资金进场，省级注册细则尚未出台——这正是「逻辑未明牌 + 高弹性 + 基本面无安全垫」的典型形态，契合本类型对不确定性的要求。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>各省注册细则与首批聚合单元名单；辅助服务市场新增虚拟电厂报价品种；机构调研热度延续</div>
+      <div class="kv"><span class="k">风险</span>公司仍亏损、PE 为负，无估值安全垫；18.3 亿小市值波动与流动性风险；纯题材弹性，业绩兑现周期长</div>
+      <div class="src">来源：政策雷达 2026-12-02（发改办能源〔2026〕814号）；国元证券等机构调研与研报 2026-11~12 转述；westock 与新浪财经行情，时点 2026-12-02 收盘</div>
+    </div>
+    <div class="item">
+      <h3>金禾实业<span class="code">（002597）</span><span class="px down">22.33 元 / -1.89%</span></h3>
+      <div class="tag">自有固废做非粮乙醇，中试到工业化仍是「死亡之谷」</div>
+      <div class="kv"><span class="k">推荐理由</span>规划明确鼓励秸秆、玉米芯、蔗渣及 CO/甲醇/甲酸等一碳原料路线。它 2026-07 与苏州溿米完成「秸秆 + 糠醛渣」双原料纤维素乙醇千吨级中试，糖转化率、乙醇浓度、乙醇得率全面达标，且自有糠醛渣工业固废是别家没有的低成本原料，向可持续航空燃料（SAF，AtJ 工艺）延伸。但中试到万吨级工业化之间隔着这个行业最难的「死亡之谷」（实验室到万吨发酵罐转化率不足 35%），所以逻辑成立而完全未兑现。12-02 -1.89%、量比 0.58、换手 0.87%，市场几乎没把纤维素乙醇当它的定价因子。PE-TTM 40.43、PB 1.59、总市值 126.9 亿。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>万吨级产业化立项；SAF AtJ 路线认证；省级非粮产品目录与集群名单</div>
+      <div class="kv"><span class="k">风险</span>仍处千吨级中试，离工业化有距离；主业甜味剂价格周期压制利润；SAF 政策与认证节奏不确定</div>
+      <div class="src">来源：中国银河证券公司点评（2025 年报 / 2026-07 中试）；工信部联规〔2026〕227号；政策雷达 2026-12-02；westock 与新浪财经行情，时点 2026-12-02 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="cat3">
+    <div class="cathead"><div><span class="badge c3">类型 3</span> <b>右侧趋势启动 / 放量启动</b></div>
+    <span class="muted">更新于 2026-12-03 · 周一~周四 + 周日 21:30 与政策舆情雷达同步（每次运行更新）</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：政策/舆情/资金/可炒作消息共振，右侧趋势即将出现或已放量启动、持续性大概率好；不要求上龙虎榜，能走中长期主升即可</div>
+    <div class="item">
+      <h3>中船特气<span class="code">（688146）</span><span class="px up">179.76 元 / +20.00%</span></h3>
+      <div class="tag">政策+业绩+资金三重共振的电子特气右侧总龙头</div>
+      <div class="kv"><span class="k">推荐理由</span>12-03 电子特气概念主力净流入 20.20 亿（全市场 809 个概念第 7）、氦气板块第 13，中船特气 20cm 涨停收 179.76 元，当日主力净流入 5.45 亿居全市场第 4（超大单 +6.02 亿、中小单合计净流出 5.45 亿，典型大资金接散户筹码）。硬信息：2026 三季报营收 31.23 亿（+94.34%）、归母净利 6.61 亿（+169.26%）、Q3 单季归母 +362.79%、净利率修复至 21.16%，六氟化钨全球最大基地（现有 2000 吨/年、利用率高位，2027 规划新增 1000 吨）、三氟化氮 18500 吨/年。催化是 12-02 国资委组建中国特种化工集团（央企增至 101 家）→ 电子特气作为「断供即停」的卡脖子材料被资金锁定，政策 β + 业绩 α + 资金三重共振，右侧已放量启动。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>特化集团资产清单与业务范围披露；Q4 六氟化钨/三氟化氮价格与氦气长协签订；下游晶圆厂/HBM 扩产订单</div>
+      <div class="kv"><span class="k">风险</span>10 日主力仍净流出 2.28 亿（早前高位兑现），5 连阳累涨超 48% 短线超买（RSI6 80.97、KDJ_J 120）；公告本身未提及电子特气资产注入，纯预期先行；氦价 11 月进口现货已现回落</div>
+      <div class="src">来源：国资委 2026-12-02 公告；政策雷达 2026-12-03 核心情报；公司 2026 三季报（westock-data finance）；新浪财经/经济观察网 2026-12-03；westock 行情，时点 2026-12-03 收盘</div>
+    </div>
+    <div class="item">
+      <h3>江南化工<span class="code">（002226）</span><span class="px up">6.78 元 / +10.06%</span></h3>
+      <div class="tag">中国特化集团实控人变更，唯一确定性公告+持续吸筹</div>
+      <div class="kv"><span class="k">推荐理由</span>12-03 一字涨停（封单 8.93 亿、占流通市值 4.97%），主力净流入 7293.54 万（占成交额 66.66%），近 5/10/20 日主力分别净流入 3.39/2.92/3.63 亿，属持续吸筹型。硬信息：12-02 国资委公告组建中国特种化工集团，兵器工业旗下特能集团所持 21.74% 股份（对应市值约 35.47 亿）先托管、后无偿划转，中国特化集团将成为控股股东及实控人；江南化工是国家民爆产业链「链长」、工业炸药获批产能 89.2 万吨居行业首位。这是当日唯一「确定性公告 + 一字封板 + 20 日持续净流入」三者兼具的标的，右侧逻辑最直接。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>后续火炸药/民爆未上市资产注入方案；特化集团业务范围与首单资产注入公告</div>
+      <div class="kv"><span class="k">风险</span>前三季归母净利 3.69 亿、同比 -47.30%，PE-TTM 42 倍已计入较强重组预期；一字板换手仅 0.61%，浮动筹码转化极低，若整合方案不及预期回撤显著；资产注入无时间表</div>
+      <div class="src">来源：国资委 2026 年第 2 号公告（2026-12-02）；公司实控人变更公告（2026-12-02 晚）；证券之星/新浪财经 2026-12-03；westock-data fund flow，时点 2026-12-03 收盘</div>
+    </div>
+    <div class="item">
+      <h3>拓荆科技<span class="code">（688072）</span><span class="px up">598.00 元 / +0.85%</span></h3>
+      <div class="tag">上证50调入+半导体设备，主动买盘最坚决的调入股</div>
+      <div class="kv"><span class="k">推荐理由</span>12-03 主力净流入 1.62 亿（其中特大单 +1.47 亿，是五只核心调入股中主动买盘最坚决的），5 日累计 4.43 亿、20 日累计 18.01 亿。硬信息：被调入上证50（12-11 收市后生效，同时上证50ETF华夏约 204 亿规模挂钩），三季报营收 52.20 亿、归母净利 24.31 亿（同比 +336.79%）、毛利率 41.65%，PECVD/ALD 半导体薄膜沉积设备国产替代核心标的。政策雷达第 4 条判定指数调样「覆盖率的被动配置缺口被系统性补上」属持续性增量，右侧放量启动逻辑成立。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>12-11 尾盘集合竞价被动资金集中成交；科创50覆盖率跳升 20 个百分点带来的被动配置基数抬升</div>
+      <div class="kv"><span class="k">风险</span>PE-TTM 62.38、PB 12.64 估值偏高；调样属例行制度安排、非基本面主动评级，生效日后存在「利好出尽」回吐；半导体板块当日主力净流出 95.37 亿，环境偏弱</div>
+      <div class="src">来源：上交所/中证指数公司 2026-11-27 调样公告；政策雷达 2026-12-03 核心情报第 4 条；公司 2026 三季报；westock-data fund flow，时点 2026-12-03 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="cat4">
+    <div class="cathead"><div><span class="badge c4">类型 4</span> <b>短线高胜率 / 盈亏比相对不错</b></div>
+    <span class="muted">更新于 2026-12-03 · 周一~周四 + 周日 21:30 与政策舆情雷达同步（每次运行更新）</span></div>
+    <div class="muted" style="margin-bottom:10px">定义：需要更明确的确定性，判断依据为短期市场情绪 / 资金轮动 / 近几日政策导向 / 补涨或超跌反弹</div>
+    <div class="item">
+      <h3>仕佳光子<span class="code">（688313）</span><span class="px up">102.40 元 / +2.44%</span></h3>
+      <div class="tag">科创50调入确定性最高的被动资金标的，逆势放量</div>
+      <div class="kv"><span class="k">推荐理由</span>12-03 逆势 +2.44% 收 102.40 元（同期科创50 -1.04%），主力大单净流入 1.17 亿（占成交额 5.04%），散户净流出 1.35 亿，是「大单承接、散户交出筹码」的典型被动配置痕迹。硬信息：被调入科创50（12-11 收市后生效），而科创50ETF华夏约 1529 亿、易方达约 750 亿规模挂钩，调入一只标的对应的被动配置金额可达数亿至十余亿元量级；基本面三季报营收 27.22 亿（+74.46%）、归母净利 5.86 亿（+95.43%）、Q3 单季归母 +226.19%、ROE 32.64%，近 90 天 11 家机构全部买入评级、目标均价 134.05 元（较现价约 31% 空间）。短线胜率来自「调样前置买入」的刚性、非价格敏感买盘，确定性在四类中最强。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>12-11 尾盘集合竞价被动资金集中成交；光通信/光芯片板块龙头企稳带动</div>
+      <div class="kv"><span class="k">风险</span>PE-TTM 70.31、PB 22.75 估值高，生效日后存在「利好出尽」回吐（调出股反而回升）；光模块板块整体承压（新易盛 -3.53%、中际旭创 -2.12%）；调样非基本面主动评级</div>
+      <div class="src">来源：上交所/中证指数公司 2026-11-27 调样公告；政策雷达 2026-12-03 核心情报第 4 条；公司 2026 三季报；东方财富财富号/证券时报 2026-12-03；westock-data fund flow，时点 2026-12-03 收盘</div>
+    </div>
+    <div class="item">
+      <h3>易普力<span class="code">（002096）</span><span class="px up">9.41 元 / +10.06%</span></h3>
+      <div class="tag">民爆央企基本面最扎实，估值最低的确定性补涨</div>
+      <div class="kv"><span class="k">推荐理由</span>12-03 一字涨停（竞价封板，封单 1822 万股），主力净流入 3210 万（占成交额 42.5%）。硬信息：隶属中国能建，矿山民爆一体化央企双雄之一，PE-TTM 18.08、PB 1.41、股息率(TTM) 2.72%，是民爆涨停潮里估值最便宜、基本面最扎实的标的。逻辑上民爆概念指数当日 +5.57%、主力净流入 5.03 亿（近5日 +8.40 亿），板块整体走强下它是「基本面最扎实 + 估值最低」的确定性补涨，短线盈亏比来自低估值安全垫。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>中国特化集团后续资产整合外溢至民爆同业；板块主力资金延续净流入</div>
+      <div class="kv"><span class="k">风险</span>近 5/20 日主力仍为净流出（-363.6 万/-1047 万），属当日单点流入而非持续吸筹，续涨需资金接力；一字板无参与空间，追高风险；中国能建体系与本次特化集团划转无直接关系，属「预期外溢」</div>
+      <div class="src">来源：国资委 2026-12-02 公告；同花顺/东方财富财富号 2026-12-02~03；westock-data fund flow，时点 2026-12-03 收盘</div>
+    </div>
+    <div class="item">
+      <h3>华特气体<span class="code">（688268）</span><span class="px up">119.03 元 / +17.67%</span></h3>
+      <div class="tag">6N超纯氦量产+ASML认证，氦气真实利润弹性的首日回补</div>
+      <div class="kv"><span class="k">推荐理由</span>12-03 +17.67% 收 119.03 元，主力净流入 3.09 亿（超大单 +1.78 亿、大单 +1.31 亿同向流入，占流通市值 2.03% 为板块最高），而 5/10/20 日均为主力净流出、今日属首日大幅回补。硬信息：已实现 6N 级（99.9999%）超纯氦量产，含氦混配光刻气通过 ASML、GIGAPHOTON 认证；2026H1 氦气及相关产品营收占总营收约 20%、同比 +133%，三季报营收 13.76 亿（+31.78%）、归母净利 1.67 亿（+40.58%）、Q3 单季 +81.20%。氦气（卡塔尔/俄罗斯供给扰动、中国 98.6% 依赖进口）是其利润表真实变量，短线逻辑是「电子特气+氦气」双催化下的确定性强补涨。</div>
+      <div class="kv"><span class="k">催化 / 验证信号</span>氦气长协签订与进口成本中枢抬升；电子特气板块资金延续（当日板块主力净流入 20.20 亿）</div>
+      <div class="kv"><span class="k">风险</span>PE-TTM 82.76 已不便宜，短线严重超买（RSI6 82.53）；氦价 11 月进口现货已现回落、仅国产管束走强；特化集团公告未提及电子特气资产注入，主题溢价易回吐</div>
+      <div class="src">来源：国资委 2026-12-02 公告；雪球专栏/嘉远化工稀有气体月度观察 2026-11；公司 2026 三季报（westock-data finance）；新浪财经 2026-12-03；westock 行情，时点 2026-12-03 收盘</div>
+    </div>
+  </div>
+  <div class="card" id="rules">
+    <h2>更新规则与类型边界</h2>
+    <table>
+      <tr><th>类型</th><th>例行更新</th><th>判断重心</th></tr>
+      <tr><td>类型 1 错杀·左侧配置</td><td>仅每周日晚</td><td>不追求确定性，重点是资金尚未为「错杀 + 潜在预期」买单</td></tr>
+      <tr><td>类型 2 预期未充分兑现</td><td>仅每周日晚</td><td>重点是不确定性——预期未结束、逻辑未完全明牌</td></tr>
+      <tr><td>类型 3 右侧趋势启动</td><td>周一~周四 + 周日 21:30</td><td>政策/舆情/资金/消息共振，能走中长期主升即可，不要求上龙虎榜</td></tr>
+      <tr><td>类型 4 短线高胜率</td><td>周一~周四 + 周日 21:30</td><td>更明确的确定性：短期情绪 / 资金轮动 / 政策导向 / 补涨超跌反弹</td></tr>
+    </table>
+    <div class="note">定时任务与《政策与预期舆情雷达》同步：周一~周四 + 周日 21:30，周五/周六不运行，法定节假日跳过。</div>
+  </div>
+  <div class="card">
+    <h2>风险与合规提示</h2>
+    <div class="warn">
+      <b>1. 推荐池不是买卖指令。</b>文中标的仅用于定位产业环节与逻辑传导方向，不代表评级或目标价；所有「催化 / 验证信号」都是条件，不是已发生的事实。<br>
+      <b>2. 政策兑现节奏分化。</b>中国特化集团连注册资本、业务范围、资产划转清单都尚未披露，电子特气/民爆的「资产注入」纯属预期博弈；指数调样是例行制度安排、非基本面主动评级。<br>
+      <b>3. 拥挤度与短线超买已显式标注。</b>中船特气 5 连阳累涨超 48%（RSI6 80.97、KDJ_J 120），华特气体 RSI6 82.53，右侧标的必须把「短线超买回落 + 高标承接失败」写进失效条件。<br>
+      <b>4. 口径分歧。</b>「当日主力净流入」与「近 20 日主力净流入」方向相反时（中船特气 10 日 -2.28 亿、易普力 20 日净流出、华特气体 5/10/20 日净流出），本文分别标注时点，未混用；把「趋势净流出」作为「事件驱动而非中期订单兑现」的证据。<br>
+      <b>5. 传闻不作依据。</b>政策雷达中的传闻与机构预测（会议窗口、指数调样被动资金测算等）均未纳入本推荐池的判断链；全部标的的依据都来自已印发文件、已公告事项、公司财报或可核验的行情数据。<br>
+      <b>6. 本报告仅覆盖经济政策与市场预期层面</b>，不涉及政治敏感内容。
+    </div>
+  </div>
+  <div class="card" id="sources">
+    <h2>来源清单</h2>
+    <ul style="padding-left:18px;font-size:13px;line-height:1.9"><li>《A股收盘报告·2026-12-03》收盘报告/收盘简报-20261203.html</li><li>《政策与预期舆情雷达·2026-12-03》政策舆情报告/政策舆情雷达-20261203.html</li><li>国资委 2026 年第 2 号公告《组建中国特种化工集团有限公司》（2026-12-02）</li><li>上交所/中证指数公司指数调样公告（2026-11-27，12-11 生效）</li><li>公司 2026 三季报：中船特气 688146、江南化工 002226、拓荆科技 688072、仕佳光子 688313、易普力 002096、华特气体 688268</li><li>行情与资金流：westock-data / 新浪财经 hq.sinajs.cn / 东方财富 push2 clist / NeoData 板块资金，时点 2026-12-03 收盘</li><li>券商/媒体：同花顺、东方财富财富号、证券时报、经济观察网、新浪财经、雪球（2026-12-02~03）</li></ul>
+  </div>
+  <div class="card">
+    <h2>免责声明</h2>
+    <div class="disclaimer">免责声明：以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</div>
+    <div class="foot">
+      个股推荐池 · 2026 年 12 月 3 日（周四）· 数据截至 2026-12-03 收盘 · 更新时点 2026-12-03 21:45（GMT+8）<br>
+      生成依据：《A股收盘报告·2026-12-03》《政策与预期舆情雷达·2026-12-03》+ 外部多源检索（官方文件 / 券商研报 / 公司公告 / 行情接口）。<br>
+      配套程序：个股推荐诊断/（推荐系统 + 诊断系统双模式本地网页版）。
+    </div>
+  </div>
+</div>
+
+<script>
+// 可折叠股票条目：点击股票名折叠/展开
+Array.prototype.forEach.call(document.querySelectorAll('.item h3'), function (el) {
+  el.addEventListener('click', function () { this.closest('.item').classList.toggle('closed'); });
+});
+// 所有股票条目默认收起，只留标题
+Array.prototype.forEach.call(document.querySelectorAll('.item'), function (el) {
+  el.classList.add('closed');
+});
+// 顶部标题折叠
+var _tb = document.querySelector('.topbar');
+var _tbBtn = document.getElementById('hdrBtn');
+if (_tb && _tbBtn) {
+  _tbBtn.addEventListener('click', function () {
+    var c = _tb.classList.toggle('hdr-closed');
+    _tbBtn.textContent = c ? '展开标题 ▼' : '收起标题 ▲';
+  });
+}
+// 顶部目录折叠
+document.querySelectorAll('.mini-toc').forEach(function (bar) {
+  var btn = bar.querySelector('.toc-btn');
+  if (!btn) return;
+  btn.addEventListener('click', function () {
+    var c = bar.classList.toggle('toc-closed');
+    btn.textContent = c ? '目录 ▸' : '目录 ▾';
+  });
+});
+</script>
+
+</body>
+</html>

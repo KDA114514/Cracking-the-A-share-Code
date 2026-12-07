@@ -1,17 +1,41 @@
+# —— 密钥 / 私有 ——
+cloud_config.json
+ths_gateway.json
+.secrets/
+*.key
+
+# —— Python ——
 __pycache__/
 *.pyc
+server.log
 
-web/node_modules/
-web/dist/
-web/tmp-parity/
-outputs/
-web/*.tsbuildinfo
+# —— Flutter / Android 构建产物 ——
+stock_diagnose/build/
+stock_diagnose/.dart_tool/
+stock_diagnose/.flutter-plugins
+stock_diagnose/.flutter-plugins-dependencies
+stock_diagnose/android/.gradle/
+stock_diagnose/android/app/.cxx/
+stock_diagnose/ios/Pods/
 
-web/src-tauri/target/
-web/src-tauri/gen/
+# —— 交付包 / 归档 / 缓存（不从 git 树打包，见 发布/pack_desktop.py） ——
+玩转A股*.apk
+玩转A股*.zip
+玩转A股-电脑端-程序本体/
+99_归档/
+开源版/
+数据源/tdx-bridge/data/
+数据源/tdx-bridge/tdx-bridge.exe
+数据源/*.zip
 
-个股推荐诊断/cache/
-tdxserver/tdxserver.exe
-tdxserver/*.log
-tdxserver/data/
-tdxserver/*.exe~
+# —— 个人资料 ——
+_segments/
+WindAlice-API Key/
+腾讯云OSS-API/
+债券类知识1.docx
+
+# —— 杂项 ——
+.DS_Store
+Thumbs.db
+
+stock_diagnose/android/build/

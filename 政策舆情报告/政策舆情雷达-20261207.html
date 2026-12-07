@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>政策与预期舆情雷达 · 2026-12-07</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#ffffff; --ink:#1a1d23; --ink2:#4a5058; --ink3:#7c848f;
+  --line:#e3e6eb; --navy:#1f3a5f; --navy2:#2c5282;
+  --up:#c0392b; --upbg:#fdf1ef; --down:#1e8449; --downbg:#eef7f1;
+  --warn:#b7791f; --warnbg:#fdf6e7; --grey:#6b7280; --greybg:#f1f3f5;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",Roboto,sans-serif;
+  font-size:15px; line-height:1.75; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px;}
+
+header{padding:44px 0 26px;border-bottom:2px solid var(--navy);margin-bottom:28px;}
+.kicker{font-size:12px;letter-spacing:.22em;color:var(--navy2);font-weight:600;margin-bottom:12px;}
+h1{font-size:30px;line-height:1.32;letter-spacing:-.4px;font-weight:700;color:var(--navy);}
+.sub{margin-top:14px;font-size:13.5px;color:var(--ink2);display:flex;flex-wrap:wrap;gap:8px 22px;}
+.sub b{color:var(--ink);font-weight:600;}
+.srcnote{margin-top:16px;font-size:12.5px;color:var(--ink3);background:var(--greybg);
+  border-left:3px solid #cbd2da;padding:10px 14px;border-radius:0 6px 6px 0;line-height:1.7;}
+
+section{margin-top:40px;}
+.sec-h{display:flex;align-items:baseline;gap:12px;margin-bottom:18px;padding-bottom:10px;border-bottom:1px solid var(--line);}
+.sec-h .no{font-size:12px;font-weight:700;color:#fff;background:var(--navy);padding:3px 9px;border-radius:4px;letter-spacing:.05em;}
+.sec-h h2{font-size:19.5px;font-weight:700;color:var(--navy);letter-spacing:-.2px;}
+.sec-h .hint{margin-left:auto;font-size:12px;color:var(--ink3);}
+
+.lead{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 24px;margin-bottom:14px;
+  border-left:4px solid var(--up);box-shadow:0 1px 2px rgba(20,30,50,.04);}
+.lead .rank{font-size:11.5px;font-weight:700;color:var(--up);letter-spacing:.1em;margin-bottom:8px;}
+.lead h3{font-size:17px;line-height:1.5;font-weight:700;margin-bottom:10px;}
+.lead .why{font-size:14px;color:var(--ink2);margin-bottom:10px;}
+.lead .why b{color:var(--ink);}
+.path{font-size:13px;color:var(--ink2);background:var(--greybg);border-radius:6px;padding:9px 13px;margin-top:10px;}
+.path span{font-weight:700;color:var(--navy);}
+
+.bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:16px;}
+.bar span.lbl{font-size:12.5px;color:var(--ink3);margin-right:4px;}
+.bar button{font-family:inherit;font-size:12.5px;padding:5px 13px;border:1px solid var(--line);background:#fff;
+  color:var(--ink2);border-radius:20px;cursor:pointer;transition:.15s;}
+.bar button:hover{border-color:#b9c2cd;}
+.bar button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600;}
+
+.intel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 24px;margin-bottom:16px;
+  box-shadow:0 1px 2px rgba(20,30,50,.04);}
+.intel .head{display:flex;gap:14px;align-items:flex-start;margin-bottom:14px;}
+.intel .num{flex:0 0 30px;height:30px;border-radius:6px;background:var(--navy);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700;}
+.intel h3{font-size:16.5px;line-height:1.5;font-weight:700;}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;}
+.tag{font-size:11.5px;padding:2.5px 9px;border-radius:4px;font-weight:600;letter-spacing:.02em;white-space:nowrap;}
+.t-ch{background:#eaf0f7;color:var(--navy2);}
+.t-hi{background:var(--upbg);color:var(--up);}
+.t-mid{background:var(--warnbg);color:var(--warn);}
+.t-lo{background:var(--greybg);color:var(--grey);}
+.t-ok{background:#eef7f1;color:var(--down);}
+.t-un{background:#f3f0fa;color:#6b46c1;}
+.t-rm{background:#fdecec;color:#b03030;}
+
+.block{margin-top:14px;}
+.block .k{font-size:11.5px;font-weight:700;color:var(--navy2);letter-spacing:.1em;margin-bottom:6px;}
+.block p{font-size:14px;color:var(--ink2);}
+.block p b{color:var(--ink);font-weight:600;}
+
+.gap{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;}
+.gap .cell{border-radius:8px;padding:12px 14px;font-size:13.5px;line-height:1.7;}
+.gap .priced{background:var(--greybg);border-left:3px solid #c3cad3;}
+.gap .unpriced{background:var(--upbg);border-left:3px solid var(--up);}
+.gap .cell .lab{display:block;font-size:11.5px;font-weight:700;letter-spacing:.08em;margin-bottom:5px;color:var(--ink3);}
+.gap .unpriced .lab{color:var(--up);}
+
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:14px;}
+table th{background:#eef1f5;color:var(--navy);font-weight:700;font-size:12.5px;text-align:left;
+  padding:8px 10px;border-bottom:1px solid var(--line);white-space:normal;word-break:break-word;overflow-wrap:anywhere;}
+table td{padding:8px 10px;border-bottom:1px solid #eff1f4;vertical-align:top;color:var(--ink2);word-break:break-word;overflow-wrap:anywhere;}
+table tr:last-child td{border-bottom:none;}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;background:#f2f4f7;
+  padding:1px 5px;border-radius:3px;color:var(--navy2);}
+.red{color:var(--up);font-weight:600;}
+.grn{color:var(--down);font-weight:600;}
+
+.verify{font-size:12.5px;color:var(--ink3);margin-top:12px;padding-top:11px;border-top:1px dashed var(--line);}
+.verify b{color:var(--ink2);font-weight:600;}
+.link{font-size:12.5px;margin-top:8px;word-break:break-all;}
+.link a{color:var(--navy2);text-decoration:none;border-bottom:1px solid #c9d6e6;}
+.link a:hover{border-bottom-color:var(--navy2);}
+
+.noise{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:12px;}
+.noise .top{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px;}
+.noise h3{font-size:15px;font-weight:700;}
+.noise .verdict{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:4px;background:var(--greybg);color:var(--grey);}
+.noise p{font-size:13.5px;color:var(--ink2);}
+.noise p b{color:var(--ink);}
+
+.notice{background:var(--warnbg);border:1px solid #f0dfb8;border-radius:10px;padding:20px 22px;}
+.notice ul{margin:8px 0 0 20px;}
+.notice li{font-size:13.5px;color:#6b5312;margin-bottom:7px;line-height:1.7;}
+.disc{background:#eceff3;border-radius:10px;padding:20px 22px;margin-top:14px;}
+.disc p{font-size:12.5px;color:#4a5058;line-height:1.85;}
+
+footer{margin-top:44px;padding-top:18px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3);
+  display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;}
+
+#toTop{position:fixed;right:26px;bottom:26px;width:42px;height:42px;border-radius:50%;border:none;
+  background:var(--navy);color:#fff;font-size:16px;cursor:pointer;opacity:0;pointer-events:none;
+  transition:.2s;box-shadow:0 3px 10px rgba(20,30,50,.2);}
+#toTop.show{opacity:1;pointer-events:auto;}
+
+@media(max-width:720px){
+  h1{font-size:23px;}
+  .gap{grid-template-columns:1fr;}
+  .wrap{padding:0 14px 60px;}
+  .intel,.lead{padding:18px 16px;}
+  table{font-size:12.5px;}
+  table th,table td{padding:7px 7px;}
+  section{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{min-width:500px;}
+}
+.mini-toc{position:sticky;top:8px;z-index:40;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:0 0 18px;display:flex;flex-wrap:wrap;gap:5px}
+.mini-toc a{font-size:12px;color:var(--ink2);background:var(--greybg);padding:3px 10px;border-radius:12px;white-space:nowrap}
+.mini-toc a:hover{background:var(--navy);color:#fff}
+.lead .rank,.lead h3,.intel .head{cursor:pointer}
+.lead .rank::before{content:'▾ ';color:var(--ink3)}
+.lead.closed .rank::before{content:'▸ '}
+.intel .head::before{content:'▾ ';color:var(--ink3)}
+.intel.closed .head::before{content:'▸ '}
+.lead.closed .why,.lead.closed .path{display:none}
+.intel.closed .block,.intel.closed .gap,.intel.closed .verify,.intel.closed .link{display:none}
+.fold-btn{float:right;font-size:12px;line-height:1;color:var(--ink3);background:var(--greybg);border:1px solid var(--line);border-radius:14px;padding:6px 11px;cursor:pointer;font-family:inherit;}
+.fold-btn:hover{color:var(--navy);border-color:#c9d6e6;}
+header.hdr-closed .kicker,header.hdr-closed .sub,header.hdr-closed .srcnote{display:none;}
+header.hdr-closed{padding:22px 0 16px;}
+header.hdr-closed h1{font-size:20px;}
+.mini-toc .toc-btn{font-size:12px;font-weight:700;color:var(--navy);background:#e7edf6;border:1px solid var(--line);border-radius:12px;padding:3px 10px;cursor:pointer;font-family:inherit;}
+.mini-toc.toc-closed a{display:none;}
+table.cal-table{table-layout:fixed;}
+table.cal-table th,table.cal-table td{word-break:break-word;}
+.noise h3{cursor:pointer;}
+.noise h3::before{content:'▾ ';color:var(--ink3);}
+.noise.closed h3::before{content:'▸ ';}
+.noise.closed p{display:none;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <button class="fold-btn" id="hdrBtn" type="button">收起标题 ▲</button>
+  <div class="kicker">POLICY &amp; EXPECTATION RADAR</div>
+  <h1>政策与预期舆情雷达<br>2026年12月7日 · 星期一</h1>
+  <div class="sub">
+    <div>时间窗口：<b>2026-12-05 19:30 至 2026-12-07 19:30</b>（滚动近48小时）</div>
+    <div>核心情报：<b>8 条</b></div>
+    <div>噪音过滤：<b>3 条</b></div>
+    <div>生成时点：<b>2026-12-07 19:30 (GMT+8)</b></div>
+  </div>
+  <div class="srcnote">
+    <b>数据源与降级说明：</b>本期为<b>周一例行更新</b>。执行时本地会话<b>未连接任何金融行情/资讯类 MCP</b>，domain_search 本次不可用，按既定路由逐级降级至 <b>WebSearch + 网页原文抓取</b>完成多源检索（新华社、央行/财中社、证监会、证券时报、财联社、每日经济新闻、金融界、凤凰财经、21世纪经济报道）。所有条目均标注渠道层级与来源链接，未跨层跳级。当日A股收盘数据取自《收盘简报-20261207》：上证 3600.62（-0.50%）、深证成指 10599.24（-0.95%）、创业板指 2301.07（-2.25%）、两市成交 1.57 万亿、上涨 1556 家/下跌 3887 家、涨停 53/跌停 46。海外宏观数字取自媒体与官方数据转述，非交易所原始数据，仅作背景参考。
+  </div>
+</header>
+
+<div class="mini-toc">
+  <button class="toc-btn" id="tocBtn" type="button">目录 ▾</button>
+  <a href="#s1">01 首屏结论</a>
+  <a href="#s2">02 核心情报清单</a>
+  <a href="#s3">03 政策日历</a>
+  <a href="#s4">04 传闻证伪</a>
+  <a href="#s5">05 风险提示</a>
+</div>
+
+<!-- ① 首屏结论 -->
+<section id="s1">
+  <div class="sec-h">
+    <div class="no">01</div>
+    <h2>首屏结论：今日最被低估的三件事</h2>
+    <div class="hint">先看这里，再看清单</div>
+  </div>
+
+  <div class="lead">
+    <div class="rank">TOP 1 · 政治局会议把「稳市机制」写进年度经济工作，市场只交易了消费和地产</div>
+    <h3>「完善资本市场稳市机制」首次与「加力稳就业、稳企业、稳市场、稳预期」并列写入政治局会议通稿，但今天的定价几乎只集中在白酒和地产</h3>
+    <div class="why">
+      12月7日政治局会议通稿提出：<b>「完善资本市场稳市机制，促进资本市场平稳健康发展」</b>，同时要求「加力稳就业、稳企业、稳市场、稳预期」。对比7月政治局会议与往年中央经济工作会议，这次把「稳市机制」从应急性表述抬升为明年经济工作的制度性安排，与中央汇金「类平准基金」功能、证券基金保险公司互换便利、股票回购增持再贷款等工具形成呼应。
+      <br><br>
+      <b>为何被低估：</b>今天市场的直接反应是「消费 + 地产」——白酒（+2.73%）、商贸零售（+1.32%）、房地产（+0.63%），这是通稿里最显性的两句。但「稳市机制」这四个字对应的<b>券商、保险、中央汇金持股链、宽基ETF</b>几乎没动：非银金融仅 +0.29%、证券 +0.29%，主力资金净流入仅1.23亿元。市场把它当成一句例行表态，而不是「平准基金制度化 + 长周期考核落地」的增量信息。
+      <br><br>
+      <b>为何现在必须重视：</b>这是12月政策窗口的第一枪。政治局会议已经给出「稳市机制」的定调，中央经济工作会议（预计12月中上旬）大概率会给出更具体的投融资改革、中长期资金入市与分红回购安排。若后续文件把「稳市机制」细化到资金规模、启动条件与退出安排，券商/保险/宽基ETF的风险偏好将获得一次系统性重估；反之，若只有表态没有细则，则今天的消费/地产交易也会快速退潮。
+    </div>
+    <div class="path"><span>兑现路径：</span>政治局通稿（12-07已出）→ 中央经济工作会议通稿（预计12月中上旬）→ 证监会/央行配套细则（中长期资金长周期考核、回购增持再贷款扩容）→ 券商/保险/宽基ETF资金面改善。<b>时间窗口：1至2周，中央经济工作会议是第一验证点。</b></div>
+  </div>
+
+  <div class="lead">
+    <div class="rank">TOP 2 · 非农转负、加息却仍被高度定价：12月9日 FOMC 是一个「错配窗口」</div>
+    <h3>美国11月非农减少0.6万人（预期+9万），但市场仍对12月加息25bp给出很高定价——「坏数据 + 紧货币」的组合本身不可持续</h3>
+    <div class="why">
+      12月5日公布的美国11月非农就业<b>减少0.6万人</b>，远低于市场预期的增加9万人；10年期美债收益率12月7日回落至<b>5.013%（-8bp）</b>，黄金盘中重返3800美元。但利率市场对12月9日美联储加息25bp的定价仍然很高（媒体口径「完全计价」），2027年的路径预期才开始松动。
+      <br><br>
+      <b>为何被低估：</b>A股今天把非农转负交易成了「黄金股上涨 + 贵金属+2.19%」，但没有交易「若美联储12月不加息/点阵图转鸽，全球成长股与人民币资产的风险偏好修复」。创业板指今天仍跌2.25%、科创50跌2.40%，说明市场完全按「加息继续 + AI杀估值」的旧剧本在定价。这个预期差在12月10日凌晨就会见分晓。
+      <br><br>
+      <b>为何影响力大：</b>FOMC 是未来两周唯一「结果必出、方向未知」的海外催化。若加息但点阵图暗示2027年只加一次，属于「鸽派加息」，成长股有修复窗口；若加息且点阵图维持两次以上，则「非农转负 + 继续加息」的滞胀叙事会压制全球风险资产。对A股而言，前者利好半导体/创业板/黄金，后者利好红利/银行/公用事业。
+    </div>
+    <div class="path"><span>兑现路径：</span>12-09 FOMC 决议（北京时间12-10 03:00）→ 点阵图与鲍威尔发布会措辞 → 12-10 美国11月CPI → 美债收益率与美元指数方向 → A股成长/红利的再平衡。<b>时间窗口：3个交易日内兑现。</b></div>
+  </div>
+
+  <div class="lead">
+    <div class="rank">TOP 3 · 后量子密码从「主题」变成「强制迁移时间表」，但A股只炒了量子科技的板</div>
+    <h3>OpenAI 与 Anthropic 把后量子密码迁移从「数年后」提前到 2027 年上半年，真正的受益链是密码芯片/密码机/身份认证，而不是只有「量子概念」</h3>
+    <div class="why">
+      12月7日，OpenAI 与 Anthropic 罕见联合发声，将自身系统向后量子密码（PQC）迁移的时间从原定的数年后<b>大幅提前至2027年上半年</b>；此前美国NSA已敦促国家安全系统加速迁移。A股反应是量子科技继续走强：格尔软件6天5板、神州信息7天4板、电科网安6天4板、华立股份2连板。
+      <br><br>
+      <b>为何被低估：</b>市场把这条信息当成「量子科技题材的又一把火」，炒的是名字里带「量子/安全」的股票。但PQC迁移的本质是<b>存量密码基础设施的强制替换</b>：密码芯片、密码机、CA证书、身份认证、VPN/加密通信都要改，时间表一旦锁定，就是2027年之前必须完成的资本开支。真正有密码产品收入与资质的企业（密码机/密码芯片/商用密码）受益确定性高于纯概念股。
+      <br><br>
+      <b>为何现在必须重视：</b>量子科技已经连续多日活跃，格尔软件6天5板、电科网安6天4板，短期情绪已高；但「迁移时间表」是基本面催化，不是纯情绪。若后续国内商用密码政策跟进（密评、等保、关基保护），订单会在2027年上半年之前落地。当前市场对「密码芯片/密码机」的定价远低于对「量子概念」的定价，这是结构性的预期差。
+    </div>
+    <div class="path"><span>兑现路径：</span>OpenAI/Anthropic 迁移公告（12-07）→ 国内商用密码/密评政策跟进 → 密码机/密码芯片招标与订单 → 2027H1 迁移截止前的集中采购。<b>时间窗口：1个月看政策，1个季度看订单。</b></div>
+  </div>
+</section>
+
+<!-- ② 核心情报清单 -->
+<section id="s2">
+  <div class="sec-h">
+    <div class="no">02</div>
+    <h2>核心情报清单（8 条）</h2>
+    <div class="hint">按「被低估程度 × 影响力」排序</div>
+  </div>
+
+  <div class="bar">
+    <span class="lbl">按可信度筛选：</span>
+    <button data-f="all" class="on">全部 8 条</button>
+    <button data-f="hi">高（3项齐备）</button>
+    <button data-f="mid">中（2项）</button>
+    <button data-f="lo">低（单一来源）</button>
+  </div>
+
+  <!-- 1 -->
+  <div class="intel" data-cred="hi">
+    <div class="head">
+      <div class="num">1</div>
+      <div>
+        <h3>【已落地】政治局会议定调2027年：扩内需+就业优先、积极财政、适度宽松货币、稳地产、完善资本市场稳市机制</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道①官方一手</span>
+          <span class="tag t-hi">可信度：高</span>
+          <span class="tag t-ok">新华社通稿已发布</span>
+          <span class="tag t-rm">政策定调·全年主线</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>中共中央政治局12月7日召开会议，分析研究2027年经济工作。通稿要点：①<b>把实施扩大内需战略和就业优先战略摆在突出位置</b>，实施更加积极有效的财政政策、适度宽松的货币政策；②<b>「培育和激发内需潜力，推动消费扩容提质，促进投资止跌回稳」</b>；③推动经济转型发展、加快建设现代化产业体系，主动适应引领新一轮科技革命和产业变革；④<b>「推动房地产发展新模式基础制度平稳落地，努力稳住房地产市场」</b>；⑤<b>「完善资本市场稳市机制，促进资本市场平稳健康发展」</b>；⑥「加力稳就业、稳企业、稳市场、稳预期」，有序化解存量风险、有效防范增量风险。会议还同意2027年1月11日至13日召开二十届中央纪委七次全会。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「消费 + 地产」两条最显性的政策线。12-07 白酒+2.73%、商贸零售+1.32%、社会服务+0.78%、房地产+0.63%，地产股尾盘急拉、我爱我家涨停；资金从AI算力硬件切向食品饮料/商贸/社服，主力净流入食品饮料16.35亿元居首。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「稳市机制」制度化与「投资止跌回稳」的增量含义。非银金融仅+0.29%、证券+0.29%、主力净流入1.23亿元，几乎没动；建筑装饰-0.24%、建筑材料+0.66%，投资链也未启动。市场把「稳市机制」当例行表态，把「投资止跌回稳」当口号，未定价后续中央经济工作会议的细则与财政落地。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：消费（<code>600519</code> 贵州茅台、<code>000858</code> 五粮液、<code>601888</code> 中国中免）、地产链（<code>600048</code> 保利发展、<code>000002</code> 万科A、<code>001979</code> 招商蛇口）、券商保险（<code>600030</code> 中信证券、<code>601318</code> 中国平安）、宽基ETF。<br>
+      <span class="grn">受损/承压</span>：若后续财政与消费刺激不及预期，纯题材消费股回吐；高估值成长仍受海外利率约束。<br>
+      <b>传导链</b>：政治局定调 → 中央经济工作会议细化目标与抓手 → 财政/货币/产业政策落地 → 消费、地产、券商、投资链依次重定价。<br>
+      <b>时间窗口</b>：1至2周（中央经济工作会议窗口）。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①中央经济工作会议通稿（预计12月中上旬）对GDP目标、赤字率、特别国债、消费/地产的具体表述；②证监会与央行对「稳市机制」的配套细则（中长期资金长周期考核、回购增持再贷款）；③12-15 11月投资/社零数据能否验证「投资止跌回稳」；④地产「基础制度」落地文件（项目公司制/主办银行制/现房销售）。</div>
+    <div class="link">原文：<a href="https://news.sina.com.cn/gov/xlxw/2026-12-07/doc-inkchuws6664197.shtml" target="_blank" rel="noopener">新华社《中共中央政治局召开会议 分析研究2027年经济工作》（2026-12-07 14:45）</a> · <a href="https://finance.jrj.com.cn/2026/12/07181159398143.shtml" target="_blank" rel="noopener">金融界《政治局会议释放的七大信号》（2026-12-07 18:11）</a></div>
+  </div>
+
+  <!-- 2 -->
+  <div class="intel" data-cred="hi">
+    <div class="head">
+      <div class="num">2</div>
+      <div>
+        <h3>【已落地】央行12月7日开展3405亿元隔夜逆回购、利率1.25%，净投放1175亿元——跨月后仍在呵护流动性</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道①官方操作 + ②权威财经媒体</span>
+          <span class="tag t-hi">可信度：高</span>
+          <span class="tag t-ok">央行公开市场操作</span>
+          <span class="tag t-rm">流动性·货币配合财政</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>12月7日，央行以固定利率、数量招标方式开展<b>3405亿元隔夜逆回购操作，操作利率1.25%</b>；当日有2230亿元逆回购到期，<b>净投放1175亿元</b>。这是跨月后的第一个周一，央行未因跨月结束而收紧，反而保持净投放，延续「适度宽松」的货币政策基调，与政治局会议「实施适度宽松的货币政策」形成呼应。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「资金面平稳跨月」。银行间资金价格在跨月后回落，债市对「适度宽松」已有较充分定价，10年期国债收益率处于低位。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「货币配合财政」的持续性。政治局会议把「更加积极有效的财政政策」与「适度宽松的货币政策」并列，并要求「强化宏观政策与改革举措协同配合」。若12月政府债发行放量、中央经济工作会议提高赤字率，央行需要持续净投放来对冲，资金面宽松可能比市场预期更久；这对券商、地产、高股息与成长股估值都是支撑。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：券商（<code>600030</code> 中信证券）、地产（<code>600048</code> 保利发展）、高股息（<code>601088</code> 中国神华）、成长股估值（创业板/科创）。<br>
+      <span class="grn">受损</span>：银行净息差继续承压（<code>601398</code> 工商银行），但影响偏慢变量。<br>
+      <b>传导链</b>：央行净投放 → 资金利率下行 → 债市走强 → 权益风险偏好修复 → 高杠杆/长久期资产受益。<br>
+      <b>时间窗口</b>：1至2周，看12月MLF/逆回购是否延续净投放。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①12-08至12-12央行公开市场每日净投放/净回笼；②DR007、R007与同业存单利率；③12月MLF续作规模与利率；④政府债发行节奏与财政存款变化。</div>
+    <div class="link">原文：<a href="https://m.caizhongshe.cn/news-7535519066611185512.html" target="_blank" rel="noopener">财中社《央行开展3405亿元隔夜逆回购操作 利率1.25% 净投放1175亿元》（2026-12-07 10:01）</a></div>
+  </div>
+
+  <!-- 3 -->
+  <div class="intel" data-cred="mid">
+    <div class="head">
+      <div class="num">3</div>
+      <div>
+        <h3>【已落地】证监会强调「提高上市公司投资价值」、推进公司治理专项行动；央行《中国金融稳定报告（2026）》提出增强资本市场内在稳定性</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道①官方表态 + ②权威财经媒体</span>
+          <span class="tag t-mid">可信度：中高</span>
+          <span class="tag t-ok">官方发布会/报告</span>
+          <span class="tag t-rm">资本市场制度·中长期资金</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>12月7日，证监会就「提高上市公司投资价值」「公司治理专项行动」答问，提出持续深化资本市场投融资综合改革、强化上市公司回报与治理。此前周末，央行发布《中国金融稳定报告（2026）》，提出<b>「切实增强资本市场内在稳定性」</b>，全方位加强资本市场监测预警，强化交易和信息披露监管。两者与政治局会议「完善资本市场稳市机制」形成政策闭环。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「稳指数」的短期预期。12-07 券商仅+0.29%，说明市场对监管表态反应平淡，认为仍是常规表述。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「从稳指数转向提质量/提回报」的中期变化。若公司治理专项行动带来分红回购、退市、减持规范的实质推进，叠加中长期资金长周期考核落地，A股的核心资产（沪深300/上证50）将获得估值中枢抬升；这对当前低配的保险、社保、年金等长钱是配置信号。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：沪深300/上证50权重（<code>600519</code> 贵州茅台、<code>601318</code> 中国平安、<code>600036</code> 招商银行）、券商（<code>600030</code> 中信证券）、红利低波。<br>
+      <span class="grn">受损</span>：治理差、长期不分红、违规减持的小市值公司。<br>
+      <b>传导链</b>：政治局定调 → 证监会公司治理/回购分红细则 → 中长期资金考核落地 → 核心资产获得增量配置。<br>
+      <b>时间窗口</b>：1个季度，看细则与长周期考核文件。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①证监会公司治理专项行动的具体文件与时间表；②中长期资金入市指导意见的配套考核规则；③上市公司回购/分红家数与金额的月度变化；④保险资金长期股票投资试点扩容。</div>
+    <div class="link">原文：<a href="https://cj.sina.cn/articles/view/1850649324/6e4eaaec02002o2rg" target="_blank" rel="noopener">证券之星《12月7日午间消息汇总：提高上市公司投资价值！证监会发声》（2026-12-07）</a> · <a href="https://m.cls.cn/detail/2547429" target="_blank" rel="noopener">财联社《周末要闻汇总：国务院、央行、证监会最新部署》（2026-12-06）</a></div>
+  </div>
+
+  <!-- 4 -->
+  <div class="intel" data-cred="hi">
+    <div class="head">
+      <div class="num">4</div>
+      <div>
+        <h3>【已落地】美国11月非农减少0.6万人（预期+9万），10Y美债回落至5.013%，但12-09 FOMC加息25bp仍被高度定价</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道①官方数据 + ②权威财经媒体</span>
+          <span class="tag t-hi">可信度：高</span>
+          <span class="tag t-ok">美国劳工部数据</span>
+          <span class="tag t-rm">海外利率·全球风险偏好</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>美国11月非农就业人数<b>减少0.6万人</b>，市场预估为增加9万人，前值需核实；数据公布后10年期美债收益率下行，12月7日收<b>5.013%（-8bp）</b>，现货黄金盘中重返<b>3800美元/盎司</b>。但利率市场对12月9日美联储加息25bp仍给出很高定价，2027年加息次数预期开始下修。机构判断：非农转负令2027年「鸽派」预期升温，有利于缓解全球风险资产估值压力。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「12月加息25bp + 高利率维持」。A股成长股继续杀估值（创业板-2.25%、科创50-2.40%），黄金股/贵金属上涨（+2.19%），是典型的「紧货币 + 避险」组合。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「非农转负 → 加息周期接近尾声」的路径。若12-09点阵图暗示2027年只加一次或不再加，美元与美债收益率将回落，全球成长股/人民币资产迎来修复；当前A股对这条路径几乎没有仓位。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>（若鸽派）：创业板/科创（<code>300750</code> 宁德时代、<code>688981</code> 中芯国际）、黄金（<code>600547</code> 山东黄金、<code>601899</code> 紫金矿业）、券商（<code>600030</code>）。<br>
+      <span class="grn">受损</span>（若鹰派）：高估值成长、外债高的地产/航空；红利相对占优。<br>
+      <b>传导链</b>：FOMC决议 → 点阵图/发布会 → 美债收益率与美元 → 全球风险偏好 → A股成长/红利再平衡。<br>
+      <b>时间窗口</b>：12-10凌晨决议，3个交易日内兑现。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①12-09 FOMC声明与点阵图（北京12-10 03:00）；②鲍威尔发布会措辞；③12-10美国11月CPI；④美元指数与10Y美债收益率方向；⑤北向资金/人民币汇率。</div>
+    <div class="link">原文：<a href="https://stock.jrj.com.cn/2026/12/07082759393312.shtml" target="_blank" rel="noopener">金融界《11月美国非农意外转负，2027年政策"鸽派"预期升温》（2026-12-07 08:27）</a> · <a href="https://www.163.com/video/VMCEHN73K.html" target="_blank" rel="noopener">每日经济新闻《美国11月非农就业人数减少0.6万人，预估为增加9万人》（2026-12-05）</a></div>
+  </div>
+
+  <!-- 5 -->
+  <div class="intel" data-cred="mid">
+    <div class="head">
+      <div class="num">5</div>
+      <div>
+        <h3>【已落地】OpenAI与Anthropic将后量子密码迁移提前至2027年上半年，密码基础设施强制替换时间表锁定</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道②权威财经媒体 + ③行业垂直</span>
+          <span class="tag t-mid">可信度：中</span>
+          <span class="tag t-un">企业公告/待国内政策确认</span>
+          <span class="tag t-rm">科技安全·商用密码</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>12月7日，OpenAI与Anthropic罕见联合发声，将自身系统向后量子密码（PQC）迁移的时间从原定的数年后<b>大幅提前至2027年上半年</b>。此前美国NSA已敦促国家安全系统加速向后量子密码迁移。A股量子科技方向持续活跃：格尔软件6天5板、神州信息7天4板、电科网安6天4板、华立股份2连板、星光股份5天3板。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「量子科技题材」。资金炒的是名字里带「量子/安全」的股票，格尔软件、神州信息、电科网安连续涨停，属于情绪与筹码博弈。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「存量密码基础设施强制替换」的资本开支。PQC迁移涉及密码芯片、密码机、CA证书、身份认证、VPN/加密通信的全面替换，时间表锁定后2027H1前必须完成；有商用密码资质与产品收入的企业（密码机/密码芯片/密评）受益确定性高于纯概念股。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：商用密码/密码芯片（<code>688489</code> 三未信安、<code>688201</code> 信安世纪、<code>002268</code> 电科网安、<code>603232</code> 格尔软件）、网络安全（<code>300454</code> 深信服）。<br>
+      <span class="grn">受损</span>：无直接受损方；但纯题材股在情绪退潮时回撤大。<br>
+      <b>传导链</b>：海外巨头迁移时间表 → 国内商用密码/密评政策跟进 → 密码机/芯片招标 → 2027H1前集中采购。<br>
+      <b>时间窗口</b>：1个月看政策，1个季度看订单。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①国家密码管理局/工信部商用密码政策与密评要求；②运营商、金融、能源等关基行业的PQC改造招标；③三未信安/信安世纪/电科网安订单与收入结构；④格尔软件等公司是否发布「无相关收入」澄清公告。</div>
+    <div class="link">原文：<a href="https://stock.jrj.com.cn/2026/12/07181859398222.shtml" target="_blank" rel="noopener">金融界《涨停复盘：大消费逆势护盘题材退潮！量子科技格尔软件走出6天5板》（2026-12-07 18:18）</a></div>
+  </div>
+
+  <!-- 6 -->
+  <div class="intel" data-cred="mid">
+    <div class="head">
+      <div class="num">6</div>
+      <div>
+        <h3>【已落地】国家级脑机接口数据中心启动筹建，脑机接口概念盘中活跃</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道②权威财经媒体 + ③行业会议</span>
+          <span class="tag t-mid">可信度：中</span>
+          <span class="tag t-un">筹建阶段/待落地</span>
+          <span class="tag t-rm">新兴产业·脑机接口</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>12月5日，在浦江创新论坛2026脑机接口大会开幕式上，<b>国家级脑机接口数据中心启动筹建</b>。12月7日A股脑机接口概念盘中活跃，岩山科技、澳洋健康、创新医疗涨停。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「脑机接口主题」。三只概念股涨停，属于事件驱动的短线情绪，持续性取决于后续政策与订单。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「国家级数据中心 → 数据标准/临床准入/支付体系」的产业基础设施。脑机接口从主题走向产业，关键不是多一个数据中心，而是临床审批、医保支付、数据安全标准的建立；这些才是2027年订单放量的前提。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：脑机接口/医疗器械（<code>002173</code> 创新医疗、<code>002195</code> 岩山科技、<code>301293</code> 三博脑科、<code>300753</code> 爱朋医疗）。<br>
+      <span class="grn">受损</span>：无直接受损方；主题退潮时高波动。<br>
+      <b>传导链</b>：国家级数据中心筹建 → 数据标准/临床试点 → 医疗器械审批 → 医保支付探索 → 订单落地。<br>
+      <b>时间窗口</b>：1至2个季度。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①数据中心筹建方案与牵头单位；②脑机接口医疗器械审批进度；③临床试验与医保支付试点；④相关公司公告与订单。</div>
+    <div class="link">原文：<a href="https://stock.jrj.com.cn/2026/12/07181859398222.shtml" target="_blank" rel="noopener">金融界《涨停复盘》（2026-12-07 18:18，含脑机接口数据中心筹建）</a></div>
+  </div>
+
+  <!-- 7 -->
+  <div class="intel" data-cred="mid">
+    <div class="head">
+      <div class="num">7</div>
+      <div>
+        <h3>【预期】中央经济工作会议窗口临近（预计12月中上旬），市场对GDP目标、赤字率、扩内需抓手的定价仍不充分</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道②权威财经媒体 + 券商研报</span>
+          <span class="tag t-mid">可信度：中</span>
+          <span class="tag t-un">日期与内容未官方确认/待核实</span>
+          <span class="tag t-rm">政策预期·全年定调</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>多家券商研报判断：12月政治局会议与中央经济工作会议或在<b>12月中上旬先后召开</b>；近五年中央经济工作会议多在12月8日至15日之间举行。会议将初步确立2027年经济发展基调、GDP目标、财政赤字率、特别国债、扩内需与产业政策。政治局会议已先行定调「扩内需+就业优先、积极财政、适度宽松货币、稳地产、稳资本市场」。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「政策底」与「扩内需方向」。12-07 消费/地产逆势上涨，是资金提前押注会议预期。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「政策力度」。赤字率是否上调、特别国债规模、消费刺激是「以旧换新延续」还是「服务消费扩容」、地产「基础制度」如何落地——这些细节决定消费/地产是「一日游」还是「趋势行情」。当前市场只给了方向，没给力度。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：消费（<code>600519</code> 贵州茅台、<code>601888</code> 中国中免）、地产链（<code>600048</code> 保利发展）、基建（<code>601668</code> 中国建筑）、券商（<code>600030</code>）。<br>
+      <span class="grn">受损</span>：若力度不及预期，抢跑资金回吐；若偏向科技自主，纯消费承压。<br>
+      <b>传导链</b>：会议通稿 → 目标/赤字率/抓手 → 财政与产业政策落地 → 板块重定价。<br>
+      <b>时间窗口</b>：1至2周。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①新华社会议通稿时间与全文；②2027年GDP目标表述；③赤字率、特别国债、专项债规模；④消费/地产/科技的具体措辞排序；⑤会议后部委配套文件。</div>
+    <div class="link">原文：<a href="https://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/macro/rptid/849901380203/index.phtml" target="_blank" rel="noopener">长江证券《2026年中央经济工作会议前瞻：以稳制变、补内应外》（2026-12-06）</a> · <a href="https://www.gelonghui.com/p/7663411" target="_blank" rel="noopener">格隆汇《2026年中央经济工作会议前瞻》（2026-12）</a></div>
+  </div>
+
+  <!-- 8 -->
+  <div class="intel" data-cred="mid">
+    <div class="head">
+      <div class="num">8</div>
+      <div>
+        <h3>【已落地】川酒消费券启动遴选 + 前10月服务零售+4.9%，白酒从「估值修复」转向「政策+旺季」双驱动</h3>
+        <div class="tags">
+          <span class="tag t-ch">渠道①地方政府 + ②权威财经媒体</span>
+          <span class="tag t-mid">可信度：中高</span>
+          <span class="tag t-ok">四川省商务厅/国家统计局</span>
+          <span class="tag t-rm">消费·白酒</span>
+        </div>
+      </div>
+    </div>
+    <div class="block">
+      <div class="k">原文要点</div>
+      <p>四川省商务厅开启<b>2026川酒消费券发放平台公开遴选</b>，推出省级专项促消费政策，瞄准年末白酒消费旺季。国家统计局数据显示，2026年1—10月社会消费商品和服务零售总额同比增长2.5%，其中<b>服务零售额增长4.9%</b>、商品零售额增长0.9%。12-07 白酒板块+2.73%，金徽酒2连板，会稽山、古越龙山、皇台酒业等涨停，百润股份、重庆啤酒、燕京啤酒集体拉升。</p>
+    </div>
+    <div class="gap">
+      <div class="cell priced"><span class="lab">市场已定价什么</span>「白酒超跌反弹 + 旺季预期」。白酒板块自高位回撤后估值处于低位，资金借消费券与政治局「消费扩容提质」做修复。</div>
+      <div class="cell unpriced"><span class="lab">尚未定价什么</span>「服务消费 > 商品消费」的结构性变化。前10月服务零售+4.9%、商品零售仅+0.9%，政策抓手正从「商品补贴」转向「服务消费扩容」；免税、餐饮、酒店、旅游、演艺的弹性可能大于传统白酒。市场今天主要炒白酒，对服务消费的定价不足。</div>
+    </div>
+    <div class="block">
+      <div class="k">影响推演</div>
+      <p><span class="red">受益</span>：白酒（<code>600519</code> 贵州茅台、<code>000858</code> 五粮液、<code>000568</code> 泸州老窖）、免税/旅游（<code>601888</code> 中国中免、<code>600138</code> 中青旅）、餐饮（<code>605108</code> 同庆楼）。<br>
+      <span class="grn">受损</span>：若消费券力度有限、动销不及预期，白酒回吐。<br>
+      <b>传导链</b>：地方消费券 → 终端动销 → 渠道库存去化 → 酒企报表改善；服务消费政策 → 免税/餐饮/旅游客流与客单价。<br>
+      <b>时间窗口</b>：1个季度（春节旺季验证）。</p>
+    </div>
+    <div class="verify"><b>验证跟踪点：</b>①川酒消费券发放规模与平台落地时间；②茅台/五粮液批价与库存；③11月社零与服务业生产指数；④春节前渠道备货与动销。</div>
+    <div class="link">原文：<a href="https://finance.ifeng.com/c/8yf2k7BNiWJ" target="_blank" rel="noopener">凤凰财经《大单涌入，直线拉升两连板》（2026-12-07，川酒消费券）</a> · <a href="https://finance.eastmoney.com/a/202612073948879153.html" target="_blank" rel="noopener">中新经纬《沪指收跌0.5%，酿酒、酒店餐饮等板块逆势领涨》（2026-12-07 15:09）</a></div>
+  </div>
+</section>
+
+<!-- ③ 政策日历 -->
+<section id="s3">
+  <div class="sec-h">
+    <div class="no">03</div>
+    <h2>政策日历与前瞻（未来 1–2 周）</h2>
+    <div class="hint">已知窗口，非预测</div>
+  </div>
+  <table class="cal-table">
+    <colgroup><col style="width:18%;"><col style="width:39%;"><col style="width:43%;"></colgroup>
+    <thead>
+      <tr><th>日期</th><th>事件</th><th>关注理由</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><b>12月8日<br>（周二）</b></td><td>中国11月贸易帐（预计）；澳洲联储利率决议</td><td>贸易帐看出口韧性与关税影响；澳洲联储对全球利率路径有边际参考。</td></tr>
+      <tr><td><b>12月9日<br>（周三）</b></td><td>美联储FOMC决议+点阵图（北京时间12-10 03:00）、鲍威尔发布会</td><td>本周最大变量。非农转负后，关键看点是「加息25bp + 点阵图是否下修2027年次数」；鸽派加息利好成长/黄金，鹰派则利好红利。</td></tr>
+      <tr><td><b>12月10日<br>（周四）</b></td><td>美国11月CPI（预计，待确认）；博通第四财季财报（北京12-10早）</td><td>CPI是FOMC后的第一次通胀验证；博通AI半导体收入指引是AI链信任修复的第一道检验。</td></tr>
+      <tr><td><b>12月11日<br>（周五）</b></td><td>A股指数调样生效（上证50/180、沪深300、科创50/100）</td><td>被动资金机械调仓，尾盘集合竞价异动；科创50覆盖率跳升的生效日。</td></tr>
+      <tr><td><b>12月14日<br>（周一）</b></td><td>深市指数调样生效（深证成指、创业板指、深证100、创业板50）；创业板指权重上限15%生效</td><td>创业板指头部权重股被动减配压力集中释放日。</td></tr>
+      <tr><td><b>12月15日<br>（周二，预计）</b></td><td>中国11月工业增加值、社会消费品零售总额、固定资产投资；11月金融数据（预计）</td><td>验证「投资止跌回稳」与「消费扩容提质」的第一组硬数据；若投资降幅收窄、社零回升，政策交易可从预期转向基本面。</td></tr>
+      <tr><td><b>12月中旬<br>（预计）</b></td><td><b>中央经济工作会议</b>（预计12月中上旬，待官方）</td><td>2027年政策定调最终落点。核心看：GDP目标、赤字率、特别国债、消费/地产/科技排序、资本市场稳市机制细则。</td></tr>
+      <tr><td><b>12月18日</b></td><td>日本央行利率决议（预计）；美光科技FY27Q1业绩</td><td>日元套息交易与全球流动性；存储涨价周期的官方口径验证。</td></tr>
+      <tr><td><b>12月20日</b></td><td>中国12月LPR报价</td><td>政治局会议「适度宽松」后，LPR是否下调是货币宽松力度的直接信号。</td></tr>
+      <tr><td><b>12月23日</b></td><td>美国11月PCE物价指数</td><td>美联储最看重的通胀指标，决定2027年利率路径是否再下修。</td></tr>
+      <tr><td><b>2027年1月11—13日</b></td><td>二十届中央纪委七次全会（政治局会议已同意）</td><td>反腐与换届纪律部署，对市场影响偏情绪与风险偏好，非直接经济政策。</td></tr>
+    </tbody>
+  </table>
+  <div class="srcnote" style="margin-top:14px;">
+    日历来源：新华社政治局会议通稿（2026-12-07，含中纪委全会日期）、长江证券/格隆汇中央经济工作会议前瞻（2026-12-06）、财联社《环球下周看点》（2026-12-06）、交易所指数调样公告（2026-11-27）。标注「预计/待确认」的日期为按惯例推算或媒体口径，<b>非官方公告</b>，实际以官方发布为准。
+  </div>
+</section>
+
+<!-- ④ 噪音过滤 -->
+<section id="s4">
+  <div class="sec-h">
+    <div class="no">04</div>
+    <h2>传闻证伪与噪音过滤区</h2>
+    <div class="hint">已上热搜的大路货，不进主榜</div>
+  </div>
+
+  <div class="noise">
+    <div class="top"><h3>「全国房贷贴息、首套利率降到2.05%」——9月的旧传闻又被翻出来，本次政治局会议没有提</h3><span class="verdict">旧闻翻炒 · 未证实</span></div>
+    <p>今天地产股尾盘急拉，群里又开始流传「全国性房贷贴息即将落地、中央+地方叠加最高100bp、首套利率最低2.05%」。<b>这条传闻最早出现在2026年9月</b>（当时同样伴随地产股涨停），至今没有官方文件落地。12月7日政治局会议对地产的表述是<b>「推动房地产发展新模式基础制度平稳落地，努力稳住房地产市场」</b>，强调的是项目公司制、主办银行制、现房销售制等基础制度，<b>没有提「贴息」或「降房贷利率」</b>。今天地产上涨的直接原因是政治局会议重申稳楼市，而不是贴息文件。把「基础制度落地」当成「大规模刺激」，是方向性误读；若后续没有贴息文件，今天抢跑的地产股大概率回吐。</p>
+  </div>
+
+  <div class="noise">
+    <div class="top"><h3>「茅台提价/白酒涨价」——今天没有提价公告，涨的是消费券+估值修复</h3><span class="verdict">张冠李戴 · 别追高</span></div>
+    <p>白酒大涨后，市场开始流传「茅台即将提价」「五粮液出厂价上调」。<b>截至12月7日收盘，贵州茅台、五粮液均未发布提价公告</b>；今天白酒上涨的直接催化是：①政治局会议「消费扩容提质」；②四川省商务厅启动2026川酒消费券发放平台遴选；③板块估值处于历史低位、年末旺季预期。把「消费券」直接推导成「提价」，是把政策刺激当成了企业定价权。白酒能否持续，要看春节前批价与动销，而不是群里的提价小作文。</p>
+  </div>
+
+  <div class="noise">
+    <div class="top"><h3>「OpenAI营收不及预期 = AI完蛋了」——单篇媒体报道，不是财报，也解释不了台积电的供给约束</h3><span class="verdict">情绪放大 · 勿线性外推</span></div>
+    <p>上周五华尔街日报报道OpenAI第四季度收入较内部目标低约20%，引发全球AI硬件链大跌（费半-6.4%、英伟达-8%）。市场随即出现「AI需求证伪、算力资本开支见顶」的叙事。<b>两处硬伤：</b>①这是媒体援引知情人士的报道，不是OpenAI经审计的财报，收入确认口径与内部目标均未公开；②台积电12月5日明确表示「产能无余量、设备交付不足制约扩产」，说明供给端仍紧，与「需求崩塌」矛盾。更合理的解释是：AI从「普涨」进入「分化」，有订单、有产能、有现金流的企业继续受益，纯叙事、无业绩的公司被杀估值。把「一家公司的收入不及内部目标」外推成「整个AI产业完蛋」，是典型的情绪放大。</p>
+  </div>
+</section>
+
+<!-- ⑤ 风险与合规 -->
+<section id="s5">
+  <div class="sec-h">
+    <div class="no">05</div>
+    <h2>风险与合规提示</h2>
+  </div>
+  <div class="notice">
+    <ul>
+      <li><b>小道消息不等于事实。</b>本报告中标注「未证实/待核实」的内容（中央经济工作会议日期与力度、地产贴息传闻、白酒提价传闻）仅作线索，不得作为交易依据。</li>
+      <li><b>可信度分级口径：</b>多源交叉 + 官方口径 + 产业链验证三者齐备 = 高；具备两项 = 中；仅单一社交媒体或外网传言 = 低。本次8条中，高3条（第1、2、4条）、中5条（第3、5、6、7、8条）、低0条。</li>
+      <li><b>预期差判断带有主观性。</b>「市场已定价什么/未定价什么」是基于公开信息与交易行为的推断，不是事实陈述，可能出现误判。</li>
+      <li><b>标的信息仅为板块映射示例</b>，用于说明传导链条落在哪些具体品种，不代表对个股基本面、估值或买卖时点的判断。同一板块内个股差异极大。</li>
+      <li><b>政策文件以官方原文为准。</b>本报告对政治局会议通稿、央行操作、证监会表态为转述与摘编，存在转述偏差可能，引用前请核对原文。</li>
+      <li><b>行情与宏观数据非交易所原始口径。</b>指数涨跌幅、非农、美债收益率、金价、油价取自媒体报道与第三方机构，存在时点与统计口径差异；FOMC决议与点阵图以美联储公告为准。</li>
+      <li><b>涉外内容仅作环境分析。</b>美股、美债、黄金的讨论只用于判断A股外围环境，不构成对境外资产的任何推荐。</li>
+      <li><b>红线说明：</b>本报告仅覆盖经济政策与市场预期层面，不涉及政治敏感内容，不传播未经证实的政治类传闻。</li>
+    </ul>
+  </div>
+  <div class="disc">
+    <p><b>免责声明：</b>以上内容基于公开数据和量化分析，仅供参考，不构成投资建议。市场有风险，投资需谨慎。任何投资决策应结合个人风险承受能力、资金状况和投资目标独立判断，必要时咨询持牌专业机构。过往表现不预示未来收益。</p>
+  </div>
+</section>
+
+<footer>
+  <div>政策与预期舆情雷达 · 2026-12-07 · 时间窗口 2026-12-05 19:30 — 2026-12-07 19:30</div>
+  <div>检索路由：金融类MCP（未连接）→ domain_search（不可用）→ WebSearch + 原文抓取（主）</div>
+</footer>
+
+</div>
+
+<button id="toTop" aria-label="回到顶部">↑</button>
+
+<script>
+(function () {
+  var btns = document.querySelectorAll('[data-f]');
+  var items = document.querySelectorAll('[data-cred]');
+
+  Array.prototype.forEach.call(btns, function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(btns, function (x) { x.classList.remove('on'); });
+      b.classList.add('on');
+      var f = b.getAttribute('data-f');
+      Array.prototype.forEach.call(items, function (it) {
+        var ok = (f === 'all') || (it.getAttribute('data-cred') === f);
+        it.style.display = ok ? '' : 'none';
+      });
+    });
+  });
+
+  var top = document.getElementById('toTop');
+  if (top) {
+    window.addEventListener('scroll', function () {
+      if (window.pageYOffset > 420) { top.classList.add('show'); } else { top.classList.remove('show'); }
+    });
+    top.addEventListener('click', function () {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.lead .rank, .lead h3'), function (el) {
+    el.addEventListener('click', function () { this.closest('.lead').classList.toggle('closed'); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.intel .head'), function (el) {
+    el.addEventListener('click', function () { this.closest('.intel').classList.toggle('closed'); });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.noise .top h3'), function (el) {
+    el.addEventListener('click', function () { this.closest('.noise').classList.toggle('closed'); });
+  });
+
+  var hdr = document.querySelector('header');
+  var hdrBtn = document.getElementById('hdrBtn');
+  if (hdr && hdrBtn) {
+    hdrBtn.addEventListener('click', function () {
+      var c = hdr.classList.toggle('hdr-closed');
+      hdrBtn.textContent = c ? '展开标题 ▼' : '收起标题 ▲';
+    });
+  }
+  var tocBar = document.querySelector('.mini-toc');
+  var tocBtn = document.getElementById('tocBtn');
+  if (tocBar && tocBtn) {
+    tocBtn.addEventListener('click', function () {
+      var c = tocBar.classList.toggle('toc-closed');
+      tocBtn.textContent = c ? '目录 ▸' : '目录 ▾';
+    });
+  }
+
+  Array.prototype.forEach.call(document.querySelectorAll('.lead, .intel, .noise'), function (el) {
+    el.classList.add('closed');
+  });
+})();
+</script>
+
+</body>
+</html>

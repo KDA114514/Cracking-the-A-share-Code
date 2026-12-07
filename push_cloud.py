@@ -87,16 +87,13 @@ def main():
     pub = cfg['public_url'].rstrip('/')
 
     # 先重新导出 app 知识库（knowledge.json / recommend_pool.json），保证云端是最新档案
-    if not os.path.exists(EXPORT_KB):
-        print('[skip] export_kb.py 不在仓库内，跳过资产导出')
-    else:
-        try:
-            subprocess.run([sys.executable, EXPORT_KB],
-                           cwd=os.path.dirname(EXPORT_KB),
-                           check=True, capture_output=True, timeout=120)
-            print('[ok] export_kb.py 已重新导出 app 资产')
-        except Exception as e:
-            print(f'[warn] export_kb.py 执行失败：{e}')
+    try:
+        subprocess.run([sys.executable, EXPORT_KB],
+                       cwd=os.path.dirname(EXPORT_KB),
+                       check=True, capture_output=True, timeout=120)
+        print('[ok] export_kb.py 已重新导出 app 资产')
+    except Exception as e:
+        print(f'[warn] export_kb.py 执行失败：{e}')
 
     ok_all = True
 
