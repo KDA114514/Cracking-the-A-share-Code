@@ -208,3 +208,26 @@ export interface KnowledgeResponse {
   market_context: MarketContext;
   leader_map: [string, string][];
 }
+
+export type ReportKind = 'close' | 'policy' | 'recommend' | 'weekly';
+
+export interface ReportListItem {
+  date: string;
+  label: string;
+  file: string;
+}
+
+export type ReportListResponse =
+  | { ok: true; type: string; items: ReportListItem[] }
+  | { ok: false; msg: string };
+
+export interface HealthResponse {
+  ok: boolean;
+  service?: string;
+  version?: string;
+  pid?: number;
+  port?: number;
+  uptime_sec?: number;
+  reports?: Record<string, number>;
+  tdx_bridge?: boolean;
+}

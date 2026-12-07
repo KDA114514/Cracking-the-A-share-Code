@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { fetchRecommend } from '../runtime/data-source';
 
 import type {
@@ -29,6 +29,13 @@ export type RecommendationBody =
   | { kind: 'pool'; categories: RecommendationCategoryView[]; removed: RemovedStock[] };
 
 export interface RecommendationView {
+  updatedText: string;
+  basis: RecommendationBasis | null;
+  body: RecommendationBody | null;
+  reload: () => void;
+}
+
+interface RecommendationState {
   updatedText: string;
   basis: RecommendationBasis | null;
   body: RecommendationBody | null;
@@ -73,27 +80,25 @@ function buildPatch(data: RecommendResponse): RecommendationPatch {
   };
 }
 
-export function useRecommendation(loadToken: number): RecommendationView {
-  const [view, setView] = useState<RecommendationView>({
+export function useRecommendation(): RecommendationView {
+  const [state, setState] = useState<RecommendationState>({
     updatedText: LOADING_TEXT,
     basis: null,
     body: null,
   });
-  const loadedRef = useRef(false);
+  const [nonce, setNonce] = useState(0);
+
+  const reload = useCallback(() => setNonce((value) => value + 1), []);
 
   useEffect(() => {
-    if (loadedRef.current) {
-      return;
-    }
     let ignore = false;
     fetchRecommend()
       .then((data: RecommendResponse) => {
-        loadedRef.current = true;
         if (ignore) {
           return;
         }
         const patch = buildPatch(data);
-        setView((prev) => ({
+        setState((prev) => ({
           updatedText: patch.updatedText ?? prev.updatedText,
           basis: patch.basis ?? prev.basis,
           body: patch.body,
@@ -103,7 +108,7 @@ export function useRecommendation(loadToken: number): RecommendationView {
         if (ignore) {
           return;
         }
-        setView((prev) => ({
+        setState((prev) => ({
           ...prev,
           body: { kind: 'message', text: '加载失败：' + htmlText(error) },
         }));
@@ -111,7 +116,7 @@ export function useRecommendation(loadToken: number): RecommendationView {
     return () => {
       ignore = true;
     };
-  }, [loadToken]);
+  }, [nonce]);
 
-  return view;
+  return { updatedText: state.updatedText, basis: state.basis, body: state.body, reload };
 }

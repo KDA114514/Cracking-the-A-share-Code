@@ -237,7 +237,7 @@ def _pe_level(pe):
 
 def _index_link(mv):
     if mv is None:
-        return '市值口径未获取，指数归属无法判断'
+        return '市值口径未获取'
     if mv >= 1000e8:
         return '沪深300 / 上证50 等大盘权重指数成分（市值口径）'
     if mv >= 200e8:
@@ -453,7 +453,7 @@ def build_dynamic_kb(code, name, industry, meta=None):
         rv = re.sub(r'\s+', '', b['review'])
         drivers.append('经营驱动：%s' % rv[:60] + ('…' if len(rv) > 60 else ''))
     if not drivers:
-        drivers.append('驱动信号未获取，需以公告 / 题材事件进一步验证')
+        drivers.append('驱动信号未获取')
 
     # ---- 逻辑明牌度 ----
     if items:
@@ -465,7 +465,7 @@ def build_dynamic_kb(code, name, industry, meta=None):
         else:
             bright = '主营分散，明牌度较低、想象与验证并存'
     else:
-        bright = '主营构成未获取，明牌度无法判断'
+        bright = '主营构成未获取'
 
     # ---- 弹性 ----
     el_parts = []

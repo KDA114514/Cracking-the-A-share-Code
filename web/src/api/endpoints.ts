@@ -4,4 +4,7 @@ export const endpoints = {
   recommend: '/api/recommend',
   market: '/api/market',
   knowledge: '/api/knowledge',
+  reportList: '/api/report_list',
+  report: '/report',
+  health: '/health',
 } as const;
