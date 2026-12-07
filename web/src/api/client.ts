@@ -2,9 +2,12 @@ import { endpoints } from './endpoints';
 import type {
   DiagnoseQuery,
   DiagnoseResponse,
+  HealthResponse,
   KnowledgeResponse,
   MarketResponse,
   RecommendResponse,
+  ReportKind,
+  ReportListResponse,
   SuggestResponse,
 } from './types';
 
@@ -38,4 +41,22 @@ export function getMarket(): Promise<MarketResponse> {
 
 export function getKnowledge(): Promise<KnowledgeResponse> {
   return getJson<KnowledgeResponse>(endpoints.knowledge);
+}
+
+export function getReportList(kind: ReportKind): Promise<ReportListResponse> {
+  return getJson<ReportListResponse>(endpoints.reportList, { type: kind });
+}
+
+export function getReportHtml(kind: ReportKind, date?: string): Promise<string> {
+  const query = date ? `?date=${encodeURIComponent(date)}` : '';
+  return fetch(`${endpoints.report}/${kind}${query}`).then((response) => {
+    if (!response.ok) {
+      throw new Error(`report ${response.status}`);
+    }
+    return response.text();
+  });
+}
+
+export function getHealth(): Promise<HealthResponse> {
+  return getJson<HealthResponse>(endpoints.health);
 }

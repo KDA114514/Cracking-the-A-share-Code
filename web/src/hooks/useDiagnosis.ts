@@ -26,6 +26,8 @@ export function useDiagnosis(): UseDiagnosis {
   const [result, setResult] = useState<DiagnosisSuccess | null>(null);
   const [failure, setFailure] = useState('');
   const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suggestId = useRef(0);
+  const requestId = useRef(0);
 
   useEffect(
     () => () => {
@@ -37,6 +39,7 @@ export function useDiagnosis(): UseDiagnosis {
   );
 
   const hideCandidates = useCallback(() => {
+    suggestId.current += 1;
     setCandidates([]);
   }, []);
 
@@ -47,6 +50,8 @@ export function useDiagnosis(): UseDiagnosis {
       suggestTimer.current = null;
     }
     const q = value.trim();
+    suggestId.current += 1;
+    const id = suggestId.current;
     if (!q) {
       setCandidates([]);
       return;
@@ -54,7 +59,11 @@ export function useDiagnosis(): UseDiagnosis {
     suggestTimer.current = setTimeout(() => {
       suggestTimer.current = null;
       fetchSuggest(q)
-        .then((cands) => setCandidates(cands))
+        .then((cands) => {
+          if (id === suggestId.current) {
+            setCandidates(cands);
+          }
+        })
         .catch(() => {});
     }, SUGGEST_DELAY_MS);
   }, []);
@@ -64,15 +73,23 @@ export function useDiagnosis(): UseDiagnosis {
   }, []);
 
   const diagnose = useCallback((q: string) => {
+    requestId.current += 1;
+    const id = requestId.current;
     setPhase('loading');
-    setResult(null);
     setFailure('');
     fetchDiagnose(q)
       .then((data) => {
+        if (id !== requestId.current) {
+          return;
+        }
         setResult(data);
         setPhase('ready');
       })
       .catch((error: unknown) => {
+        if (id !== requestId.current) {
+          return;
+        }
+        setResult(null);
         setPhase('failed');
         setFailure(`请求失败：${htmlText(error)}`);
       });

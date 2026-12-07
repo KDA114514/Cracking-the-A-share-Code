@@ -1,7 +1,11 @@
+import { useState } from 'react';
 import type { RecommendationBasis, RecommendationCategoryId, RecommendationStock, RemovedStock } from '../api/types';
 import { htmlText } from '../components/legacyText';
+import RefreshFab from '../components/RefreshFab';
+import useActiveSection from '../hooks/useActiveSection';
 import { useRecommendation } from '../hooks/useRecommendation';
 import type { RecommendationBody, RecommendationCategoryView } from '../hooks/useRecommendation';
+import ReportPage from './ReportPage';
 
 const CATEGORY_META: Record<RecommendationCategoryId, { label: string; cls: string }> = {
   '1': { label: '类型1 · 错杀·尚处左侧配置区间', cls: 'c1' },
@@ -10,21 +14,15 @@ const CATEGORY_META: Record<RecommendationCategoryId, { label: string; cls: stri
   '4': { label: '类型4 · 短线高胜率/盈亏比尚可', cls: 'c4' },
 };
 
-interface RecommendPanelProps {
-  loadToken: number;
-}
+const REMOVED_ID = 'rremoved';
+
+const REMOVED_LABEL = '已调出';
+
+type RecommendMode = 'pool' | 'report';
 
 function changeClass(value: unknown): 'up' | 'down' {
   const text = value ? String(value) : '';
   return text.trim().indexOf('-') === 0 ? 'down' : 'up';
-}
-
-function toItems<T>(items: T[]): T[] {
-  const list: T[] = [];
-  for (let i = 0; i < items.length; i += 1) {
-    list.push(items[i]);
-  }
-  return list;
 }
 
 function BasisLead({ basis }: { basis: RecommendationBasis }) {
@@ -56,9 +54,8 @@ function StockBlock({ stock }: { stock: RecommendationStock }) {
 
 function CategoryBlock({ category }: { category: RecommendationCategoryView }) {
   const meta = CATEGORY_META[category.id];
-  const stocks = toItems(category.stocks);
   return (
-    <div className="cat">
+    <section className="cat" id={'rcat' + category.id}>
       <div className="h">
         <div>
           <span className={'badge ' + meta.cls}>{category.id}</span>{' '}
@@ -67,26 +64,26 @@ function CategoryBlock({ category }: { category: RecommendationCategoryView }) {
         <span className="t">{'更新于 ' + htmlText(category.updatedAt) + ' · ' + htmlText(category.rule)}</span>
       </div>
       <div className="muted">{htmlText(category.definition)}</div>
-      {stocks.length ? (
-        stocks.map((stock, index) => <StockBlock key={index} stock={stock} />)
+      {category.stocks.length ? (
+        category.stocks.map((stock, index) => <StockBlock key={index} stock={stock} />)
       ) : (
         <div className="muted">本类暂无标的</div>
       )}
-    </div>
+    </section>
   );
 }
 
 function RemovedBlock({ removed }: { removed: RemovedStock[] }) {
   return (
-    <div className="cat" style={{ borderColor: '#d6e4f5', background: '#fbfcfe' }}>
+    <section className="cat removed" id={REMOVED_ID}>
       <div className="h">
         <div>
-          <span className="badge c4">已调出</span>{' '}
+          <span className="badge c4">{REMOVED_LABEL}</span>{' '}
           <b>调出提醒</b>
         </div>
         <span className="t">这些标的已移出推荐区，仅供追踪参考，不代表继续推荐</span>
       </div>
-      {toItems(removed).map((item, index) => (
+      {removed.map((item, index) => (
         <div className="stock" key={index}>
           <span className="sname">{htmlText(item.name)}</span>
           <span className="scode">{'（' + htmlText(item.code) + '）'}</span>
@@ -95,7 +92,7 @@ function RemovedBlock({ removed }: { removed: RemovedStock[] }) {
           <div className="src">{'调出于 ' + htmlText(item.removedAt || '—') + ' · 原类型 ' + htmlText(item.cat || '')}</div>
         </div>
       ))}
-    </div>
+    </section>
   );
 }
 
@@ -116,30 +113,101 @@ function PoolBody({ body }: { body: RecommendationBody | null }) {
   );
 }
 
-export default function RecommendPanel({ loadToken }: RecommendPanelProps) {
-  const view = useRecommendation(loadToken);
+export default function RecommendPanel({ active }: { active?: boolean }) {
+  const view = useRecommendation();
+  const [mode, setMode] = useState<RecommendMode>('pool');
+  const pool = view.body && view.body.kind === 'pool' ? view.body : null;
+  const ids = pool
+    ? [...pool.categories.map((category) => 'rcat' + category.id), ...(pool.removed.length ? [REMOVED_ID] : [])]
+    : [];
+  const current = useActiveSection(ids, Boolean(active) && mode === 'pool' && Boolean(pool));
+
+  const jump = (id: string) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
 
   return (
     <>
-      <div className="card">
-        <h2>推荐标的池（四类）</h2>
-        <div className="muted" id="rec-updated">{view.updatedText}</div>
-        <div id="rec-basis">{view.basis ? <BasisLead basis={view.basis} /> : null}</div>
-        <div id="rec-body"><PoolBody body={view.body} /></div>
+      <div className="card tight">
+        <div className="seg" role="group" aria-label="推荐视图">
+          <button
+            type="button"
+            className={mode === 'pool' ? 'seg-item on' : 'seg-item'}
+            aria-pressed={mode === 'pool'}
+            onClick={() => setMode('pool')}
+          >
+            推荐池
+          </button>
+          <button
+            type="button"
+            className={mode === 'report' ? 'seg-item on' : 'seg-item'}
+            aria-pressed={mode === 'report'}
+            onClick={() => setMode('report')}
+          >
+            推荐报告
+          </button>
+        </div>
       </div>
-      <div className="card">
-        <h2>类型定义与更新频率</h2>
-        <table>
-          <tbody>
-            <tr><th>类型</th><th>判断重心</th><th>例行更新</th></tr>
-            <tr><td>类型1 错杀·左侧配置</td><td>不追求确定性，重点是资金尚未为「错杀 + 潜在预期」买单</td><td>仅每周日晚</td></tr>
-            <tr><td>类型2 预期未充分兑现</td><td>重点是不确定性——预期未结束、逻辑未完全明牌</td><td>仅每周日晚</td></tr>
-            <tr><td>类型3 右侧趋势启动</td><td>政策/舆情/资金/消息共振，能走中长期主升即可</td><td>周一~周四 + 周日</td></tr>
-            <tr><td>类型4 短线高胜率</td><td>更明确的确定性：情绪 / 资金轮动 / 政策导向 / 补涨超跌反弹</td><td>周一~周四 + 周日</td></tr>
-          </tbody>
-        </table>
-        <div className="note">与《政策与预期舆情雷达》同步：周一~周四 + 周日 21:30，周五/周六不运行，法定节假日跳过。</div>
-      </div>
+
+      {mode === 'report' ? (
+        <ReportPage kind="recommend" emptyText="暂无个股推荐。" hint="每周日 19:30 自动更新，点右下角刷新重试。" active />
+      ) : null}
+
+      {mode === 'pool' ? (
+        <>
+          <div className="card">
+            <h2>推荐标的池（四类）</h2>
+            {view.body ? (
+              <>
+                <div className="muted" id="rec-updated">{view.updatedText}</div>
+                <div id="rec-basis">{view.basis ? <BasisLead basis={view.basis} /> : null}</div>
+                {ids.length > 1 ? (
+                  <nav className="secnav" aria-label="推荐目录">
+                    {ids.map((id) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={current === id ? 'on' : undefined}
+                        aria-current={current === id ? 'true' : undefined}
+                        onClick={() => jump(id)}
+                      >
+                        {id === REMOVED_ID ? REMOVED_LABEL : '类型' + id.slice(4)}
+                      </button>
+                    ))}
+                  </nav>
+                ) : null}
+                <div id="rec-body"><PoolBody body={view.body} /></div>
+              </>
+            ) : (
+              <div className="skeleton" role="status" aria-label="正在加载推荐池">
+                <div className="skeleton-line mid" />
+                <div className="skeleton-line short" />
+                <div className="skeleton-block" />
+                <div className="skeleton-block" />
+              </div>
+            )}
+          </div>
+          <div className="card">
+            <h2>类型定义与更新频率</h2>
+            <div className="table-wrap">
+              <table>
+                <tbody>
+                  <tr><th>类型</th><th>判断重心</th><th>例行更新</th></tr>
+                  <tr><td>类型1 错杀·左侧配置</td><td>不追求确定性，重点是资金尚未为「错杀 + 潜在预期」买单</td><td>仅每周日晚</td></tr>
+                  <tr><td>类型2 预期未充分兑现</td><td>重点是不确定性——预期未结束、逻辑未完全明牌</td><td>仅每周日晚</td></tr>
+                  <tr><td>类型3 右侧趋势启动</td><td>政策/舆情/资金/消息共振，能走中长期主升即可</td><td>周一~周四 + 周日</td></tr>
+                  <tr><td>类型4 短线高胜率</td><td>更明确的确定性：情绪 / 资金轮动 / 政策导向 / 补涨超跌反弹</td><td>周一~周四 + 周日</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="note">与《政策与预期舆情雷达》同步：周一~周四 + 周日 21:30，周五/周六不运行，法定节假日跳过。</div>
+          </div>
+          <RefreshFab onClick={view.reload} disabled={!view.body} />
+        </>
+      ) : null}
     </>
   );
 }

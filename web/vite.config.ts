@@ -9,6 +9,7 @@ export default defineConfig({
     proxy: {
       '/api': { target: 'http://127.0.0.1:8765', changeOrigin: true },
       '/report': { target: 'http://127.0.0.1:8765', changeOrigin: true },
+      '/health': { target: 'http://127.0.0.1:8765', changeOrigin: true },
     },
     watch: { ignored: ['**/src-tauri/**'] },
   },
