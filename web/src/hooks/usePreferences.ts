@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
@@ -6,6 +6,7 @@ export interface UsePreferences {
   mode: ThemeMode;
   resolved: 'light' | 'dark';
   barHidden: boolean;
+  saveFailed: boolean;
   setMode: (mode: ThemeMode) => void;
   setBarHidden: (hidden: boolean) => void;
 }
@@ -40,6 +41,8 @@ function systemDark(): boolean {
 
 export function usePreferences(): UsePreferences {
   const [stored, setStored] = useState<Stored>(read);
+  const latest = useRef(stored);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [dark, setDark] = useState<boolean>(systemDark);
 
   const resolved: 'light' | 'dark' = stored.mode === 'system' ? (dark ? 'dark' : 'light') : stored.mode;
@@ -58,18 +61,16 @@ export function usePreferences(): UsePreferences {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
-  // 改动即落盘：切换本身就是明确意图，不需要再点「保存」。
-  // 写盘用函数式更新里算好的 next，避免读到上一帧的 stored。
   const update = useCallback((patch: Partial<Stored>) => {
-    setStored((prev) => {
-      const next = { ...prev, ...patch };
-      try {
-        window.localStorage.setItem(KEY, JSON.stringify(next));
-      } catch {
-        // 隐私模式等写不进去的情况：内存里的状态仍然生效，只是不持久
-      }
-      return next;
-    });
+    const next = { ...latest.current, ...patch };
+    latest.current = next;
+    setStored(next);
+    try {
+      window.localStorage.setItem(KEY, JSON.stringify(next));
+      setSaveFailed(false);
+    } catch {
+      setSaveFailed(true);
+    }
   }, []);
 
   const setMode = useCallback((mode: ThemeMode) => update({ mode }), [update]);
@@ -79,8 +80,7 @@ export function usePreferences(): UsePreferences {
     [update],
   );
 
-
-  return { mode: stored.mode, resolved, barHidden: stored.barHidden, setMode, setBarHidden };
+  return { mode: stored.mode, resolved, barHidden: stored.barHidden, saveFailed, setMode, setBarHidden };
 }
 
 export default usePreferences;

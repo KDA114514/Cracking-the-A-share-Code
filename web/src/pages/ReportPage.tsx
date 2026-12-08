@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ReportKind } from '../api/types';
 import RefreshFab from '../components/RefreshFab';
 import useDocumentTheme from '../hooks/useDocumentTheme';
 import useReport from '../hooks/useReport';
-import applyReportTheme from '../lib/reportTheme';
+import prepareReportDocument from '../lib/reportTheme';
+
+const MAX_REPORT_HEIGHT = 50_000;
 
 interface ReportPageProps {
   kind: ReportKind;
@@ -16,43 +18,21 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
   const view = useReport(kind);
   const theme = useDocumentTheme();
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(0);
-
-  const measure = useCallback(() => {
-    const doc = frameRef.current?.contentDocument;
-    if (!doc) {
-      return;
-    }
-    const body = doc.body;
-    const next = Math.max(doc.documentElement.scrollHeight, body ? body.scrollHeight : 0);
-    setHeight(next ? next + 16 : 0);
-  }, []);
-
-  const paint = useCallback(() => {
-    const doc = frameRef.current?.contentDocument;
-    if (!doc) {
-      return;
-    }
-    applyReportTheme(doc, theme === 'dark');
-    measure();
-  }, [theme, measure]);
+  const srcDoc = useMemo(() => prepareReportDocument(view.html, theme), [view.html, theme]);
+  const [size, setSize] = useState<{ doc: string; height: number }>();
+  const height = size?.doc === srcDoc ? size.height : undefined;
 
   useEffect(() => {
-    setHeight(0);
-  }, [view.html]);
-
-  useEffect(() => {
-    if (!active || view.phase !== 'ready') {
-      return;
-    }
-    measure();
-    const timer = window.setTimeout(measure, 400);
-    window.addEventListener('resize', measure);
-    return () => {
-      window.clearTimeout(timer);
-      window.removeEventListener('resize', measure);
+    if (!active || view.phase !== 'ready') return;
+    const receiveHeight = (event: MessageEvent) => {
+      if (event.origin !== 'null' || event.source !== frameRef.current?.contentWindow) return;
+      const { type, height: next } = event.data ?? {};
+      if (type !== 'wza-report-height' || !Number.isSafeInteger(next) || next <= 0) return;
+      setSize({ doc: srcDoc, height: Math.min(next + 16, MAX_REPORT_HEIGHT) });
     };
-  }, [active, view.phase, view.html, measure]);
+    window.addEventListener('message', receiveHeight);
+    return () => window.removeEventListener('message', receiveHeight);
+  }, [active, view.phase, srcDoc]);
 
   return (
     <>
@@ -84,13 +64,12 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
       {view.phase === 'ready' ? (
         <div className="card report">
           <iframe
-            key={theme}
+            key={`${view.date}:${theme}`}
             ref={frameRef}
             className="report-frame"
             title="报告内容"
-            srcDoc={view.html}
-            scrolling="no"
-            onLoad={paint}
+            sandbox="allow-scripts allow-popups"
+            srcDoc={srcDoc}
             style={{ height: height ? height + 'px' : '75vh', colorScheme: theme }}
           />
         </div>

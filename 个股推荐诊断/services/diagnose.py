@@ -79,6 +79,7 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
          'sh000905', 'sh000852', 'sh000300'])
     env_date, env_style, market_note = build_market_env(market, q)
     hot, cold, sec_src = sector_rank()
+    stamp = ' '.join(filter(None, (q.get('date'), q.get('time'))))
 
     return {
         'ok': True, 'code': code, 'name': name, 'deep': deep, 'kb_mode': mode,
@@ -97,7 +98,7 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
         'market': market,
         'market_env': {'date': env_date, 'style': env_style, 'note': market_note,
                        'hot': hot, 'cold': cold, 'sector_src': sec_src},
-        'asof': '港股实时行情（最新）',
+        'asof': f'{stamp} · 腾讯港股行情' if stamp else '腾讯港股行情 · 时点未知',
         'kb_sources': kb.get('sources', []),
     }
 
