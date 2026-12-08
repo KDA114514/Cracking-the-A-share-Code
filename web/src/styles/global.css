@@ -43,6 +43,8 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .explain{padding-left:18px;font-size:13px;line-height:1.9}
 .srclist{padding-left:18px;font-size:12px;line-height:1.9;color:var(--sub)}
 .field-error{color:var(--up);font-size:13px;margin:6px 0 10px}
+.field-notice{color:var(--down);font-size:13px;margin:6px 0 0;animation:notice-in .16s ease}
+@keyframes notice-in{from{opacity:0;transform:translateY(-2px)}to{opacity:1;transform:none}}
 .saved{color:var(--down);font-size:13px;margin-top:10px}
 .btn-ghost{padding:9px 22px;border:1px solid var(--btn-line);border-radius:20px;color:var(--accent);font-size:14px;min-height:40px}
 .btn-solid{padding:10px 26px;border-radius:10px;background:var(--accent);color:#fff;font-size:14px;font-weight:600;min-height:42px}

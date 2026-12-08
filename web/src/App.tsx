@@ -30,6 +30,7 @@ export default function App() {
           type="button"
           className="bar-handle"
           aria-label="显示标题栏"
+          title="显示标题栏"
           onClick={() => prefs.setBarHidden(false)}
         />
       ) : (
