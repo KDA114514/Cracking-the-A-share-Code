@@ -61,20 +61,35 @@
 
   // 手机端内容层排版。报告 HTML 由仓外生成器产出，只带 1024/720 两个断点，
   // 且 720 那档只改列数与表格滚动，正文仍是桌面字号与留白，390 宽下一行只剩
-  // 十几个字。这里按 iframe 实测宽度补一套窄屏规则，不动桌面。
+  // 十几个字。这里补一套窄屏字号阶梯，正文与各级标题各自取值，不再由桌面
+  // 尺寸逐级缩 padding 硬凑。
   const phoneCss = `
     @media (max-width: 640px) {
-      body { font-size: 13.5px; line-height: 1.75; }
-      .wrap { padding: 10px; }
-      .masthead { padding: 14px 14px; border-radius: 10px; margin-bottom: 12px; }
-      .masthead h1 { font-size: 17px; line-height: 1.45; letter-spacing: 0; }
-      .concl { padding: 10px 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.75; }
-      .card { padding: 12px 12px; }
-      .muted, .note { font-size: 12px; line-height: 1.7; }
+      :root {
+        --fs-body: 13.5px;
+        --lh-body: 1.75;
+        --fs-h1: 17px;
+        --lh-h1: 1.45;
+        --fs-h2: 15px;
+        --fs-h3: 13.5px;
+        --fs-meta: 12px;
+        --lh-meta: 1.7;
+        --fs-table: 12px;
+        --pad-page: 10px;
+        --pad-card: 12px;
+        --pad-block: 10px 12px;
+      }
+      body { font-size: var(--fs-body); line-height: var(--lh-body); }
+      .wrap { padding: var(--pad-page); }
+      .masthead { padding: 14px; border-radius: 10px; margin-bottom: 12px; }
+      .masthead h1 { font-size: var(--fs-h1); line-height: var(--lh-h1); letter-spacing: 0; }
+      .concl { padding: var(--pad-block); margin-top: 10px; font-size: var(--fs-body); line-height: var(--lh-body); }
+      .card { padding: var(--pad-card); }
+      .muted, .note { font-size: var(--fs-meta); line-height: var(--lh-meta); }
       .idx-grid { gap: 8px; }
-      h2 { font-size: 15px; }
-      h3 { font-size: 13.5px; }
-      table { font-size: 12px; }
+      h2 { font-size: var(--fs-h2); }
+      h3 { font-size: var(--fs-h3); }
+      table { font-size: var(--fs-table); }
       th, td { padding: 6px 5px; }
     }
   `;
