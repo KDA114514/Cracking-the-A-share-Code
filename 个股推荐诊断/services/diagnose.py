@@ -13,20 +13,104 @@ import tdx_bridge
 from core.codes import valid_code
 from core.config import DISCLAIMER
 from data.bridge import bridge_indices
-from data.eastmoney import em_quote, em_stock, f10_industry
+from data.eastmoney import em_hk_stock, em_quote, em_stock, f10_industry
 from data.sina import sina_indices, sina_stock
-from data.tencent import tencent_stock
+from data.tencent import hk_stock, tencent_stock
 from services.knowledge import classify_mv, fmt_yi, load_kb
 from services.market import _sector_hit, build_market_env, sector_rank
 from services.suggest import resolve_code
-from stock_kb import ASOF, MARKET_CONTEXT, STOCK_KB
+from stock_kb import ASOF, HK_INDUSTRIES, MARKET_CONTEXT, STOCK_KB
+
+
+def hk_industry_of(name):
+    """港股行业归类：命中关键词即返回该行业，否则空串。"""
+    for words, industry in HK_INDUSTRIES:
+        if any(w in (name or '') for w in words):
+            return industry
+    return ''
+
+
+def build_hk_diagnosis(code, matched, resolve_src, text):
+    """港股诊断：行情走腾讯 hk 接口，估值/行业走东财（116 前缀）。
+
+    港股没有 STOCK_KB 档案，load_kb 会走动态画像分支，其余三部分复用同一套。
+    """
+    q = hk_stock(code)
+    if not q or (q.get('price') or 0) <= 0:
+        return {'ok': False, 'msg': f'{code} 未查到有效港股行情。'}
+
+    e = em_hk_stock(code)
+    name = q.get('name') or e.get('name') or matched or code
+    name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
+
+    total_mv = e.get('total_mv') or q.get('total_mv')
+    float_mv = e.get('float_mv')
+    pe = e.get('pe') if e.get('pe') else q.get('pe')
+    pb = e.get('pb')
+    turnover = e.get('turnover')
+    if q.get('amount') is None and e.get('amount') is not None:
+        q['amount'] = e.get('amount')
+    amp = ((q['high'] - q['low']) / q['prev_close'] * 100
+           if q.get('prev_close') and q.get('high') and q.get('low') else None)
+
+    def pe_level():
+        if pe is None:
+            return '未知'
+        if pe <= 0:
+            return '亏损'
+        if pe <= 15:
+            return '低'
+        if pe <= 30:
+            return '中'
+        if pe <= 50:
+            return '偏高'
+        return '高'
+
+    industry = hk_industry_of(name) or e.get('industry') or '港股'
+    meta = {'pe': pe, 'pb': pb, 'total_mv': total_mv, 'float_mv': float_mv,
+            'industry': industry, 'board': e.get('board') or '—',
+            'pe_level': pe_level(), 'mv_class': classify_mv(total_mv),
+            'turnover': turnover, 'amp': amp}
+
+    kb, deep, mode = load_kb(code, name, industry, meta)
+
+    market = bridge_indices() or sina_indices(
+        ['sh000001', 'sz399001', 'sz399006',
+         'sh000905', 'sh000852', 'sh000300'])
+    env_date, env_style, market_note = build_market_env(market, q)
+    hot, cold, sec_src = sector_rank()
+
+    return {
+        'ok': True, 'code': code, 'name': name, 'deep': deep, 'kb_mode': mode,
+        'resolve': resolve_src, 'matched': matched,
+        'quote': q,
+        'extra': {'industry': industry, 'board': meta['board'],
+                  'total_mv': fmt_yi(total_mv), 'float_mv': fmt_yi(float_mv),
+                  'pe': pe, 'pb': pb, 'pe_level': meta['pe_level'],
+                  'turnover': round(turnover, 2) if turnover else None,
+                  'mv_class': meta['mv_class'],
+                  'amp': round(amp, 2) if amp else None},
+        'part1': _part1(kb, q, meta, market, market_note, deep, env_date, env_style,
+                        hot, cold, sec_src),
+        'part2': _part2(kb, q, meta, deep),
+        'part3': _part3(kb, q, meta, deep),
+        'market': market,
+        'market_env': {'date': env_date, 'style': env_style, 'note': market_note,
+                       'hot': hot, 'cold': cold, 'sector_src': sec_src},
+        'asof': '港股实时行情（最新）',
+        'kb_sources': kb.get('sources', []),
+    }
+
 
 
 def build_diagnosis(text):
     r = resolve_code(text)
     if not r:
-        return {'ok': False, 'msg': f'未能识别「{text}」。可输入股票名称或 6 位 A 股代码（如 贵州茅台 / 600519）。'}
+        return {'ok': False, 'msg': f'未能识别「{text}」。可输入股票名称或 6 位 A 股代码（如 贵州茅台 / 600519），港股代码如 00700。'}
     code, matched, resolve_src, mkt = r
+
+    if mkt == 'hk':
+        return build_hk_diagnosis(code, matched, resolve_src, text)
 
     if not valid_code(code):
         return {'ok': False, 'msg': f'解析到的代码 {code} 不是有效的 6 位 A 股代码。'}

@@ -1,13 +1,15 @@
 # -*- coding: utf-8 -*-
-"""名称/代码解析：搜索联想候选 + 用户输入 → A 股 6 位代码。
+"""名称/代码解析：搜索联想候选 + 用户输入 → 代码。
 
-规则：只认 A 股个股；港股（5 位代码/港股名称）已下线。
+A 股是 6 位数字，港股补足 5 位（700 → 00700）。港股名称为精确/模糊命中
+本地 HK_NAME_MAP，行情的代码可直接查腾讯 hk 接口。
 """
 import re
 
 from core.codes import cn_only, is_stock_code, valid_code
+from data.tencent import hk_code
 from data.eastmoney import em_suggest_multi
-from stock_kb import NAME_MAP
+from stock_kb import HK_NAME_MAP, NAME_MAP
 
 
 def suggest_candidates(text, limit=10):
@@ -43,6 +45,17 @@ def suggest_candidates(text, limit=10):
             n_cn = cn_only(n)
             if n_cn and (n_cn == key_cn or (len(key_cn) >= 2 and key_cn in n_cn)):
                 add(n, c, 'a', '本地名称库', n == t)
+    # 港股名称库（精确 + 模糊）
+    if t in HK_NAME_MAP:
+        add(t, HK_NAME_MAP[t], 'hk', '港股名称库', True)
+    if key_cn:
+        for n, c in HK_NAME_MAP.items():
+            n_cn = cn_only(n)
+            if n_cn and (n_cn == key_cn or (len(key_cn) >= 2 and key_cn in n_cn)):
+                add(n, c, 'hk', '港股名称库', n == t)
+    # 港股代码直输（1-5 位数字，可带 hk 前缀）
+    if re.fullmatch(r'(?i)(?:hk[.\s]*)?\d{1,5}', t):
+        add(t, hk_code(re.sub(r'(?i)^hk[.\s]*', '', t)), 'hk', '港股代码', True)
     # 在线联想
     for it in em_suggest_multi(t):
         add(it['name'], it['code'], it['market'], '东方财富在线联想', False)
@@ -52,10 +65,14 @@ def suggest_candidates(text, limit=10):
 
 
 def resolve_code(text):
-    """返回 (code, matched_name, source, market)；只支持 A 股，market 恒为 'a'；无法解析返回 None"""
+    """返回 (code, matched_name, source, market)；market 为 'a' 或 'hk'；无法解析返回 None"""
     t = (text or '').strip()
     if not t:
         return None
+    # 港股代码直输：1-5 位数字，可带 hk 前缀（700 / 00700 / hk700）
+    m_hk = re.fullmatch(r'(?i)(?:hk[.\s]*)?(\d{1,5})', t)
+    if m_hk:
+        return (hk_code(m_hk.group(1)), '', '港股代码直输', 'hk')
     # 纯数字但不是 6 位（如 00700 / 700 这类港股写法）→ 直接判为无法识别，
     # 否则会落到东财联想里被误配成 100700 之类的基金代码。
     if re.fullmatch(r'\d+', t) and len(t) != 6:
@@ -79,7 +96,15 @@ def resolve_code(text):
             n_cn = cn_only(n)
             if n_cn and key_cn in n_cn:
                 return (c, n, '本地名称库（汉字模糊）', 'a')
-    # 东方财富在线检索（只认 A 股）
+    # 港股名称库（精确 + 汉字模糊）
+    if t in HK_NAME_MAP:
+        return (HK_NAME_MAP[t], t, '港股名称库', 'hk')
+    if key_cn and len(key_cn) >= 2:
+        for n, c in HK_NAME_MAP.items():
+            n_cn = cn_only(n)
+            if n_cn and key_cn in n_cn:
+                return (c, n, '港股名称库（汉字模糊）', 'hk')
+    # 东方财富在线检索（A 股兜底）
     t_cn = cn_only(t)
     cands = em_suggest_multi(t)
     for it in cands:

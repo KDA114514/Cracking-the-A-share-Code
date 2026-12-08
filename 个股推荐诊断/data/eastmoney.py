@@ -3,6 +3,7 @@
 
 所有函数失败都返回空值（[] / {} / None），不向上抛异常。
 """
+import re
 import json
 import time
 import urllib.parse
@@ -15,7 +16,7 @@ from core.net import http_get
 def em_suggest_multi(keyword, count=20):
     """东方财富搜索联想：返回候选列表 [{name,code,market,classify}]。
 
-    只收 A 股（6 位）；港股已下线（2026-12-05 用户要求），期货/美股 OTC/ADR 等噪音一律过滤。
+    收 A 股（6 位）与港股（5 位）；期货/美股 OTC/ADR 等噪音一律过滤。
     """
     try:
         url = ('https://searchapi.eastmoney.com/api/suggest/get?input='
@@ -33,6 +34,18 @@ def em_suggest_multi(keyword, count=20):
             code = str(it.get('Code') or '').strip()
             name = (it.get('Name') or '').strip()
             if not name or cls in noise:
+                continue
+            is_hk = bool(re.fullmatch(r"\d{5}", code))
+            # 港股窝轮/牛熊证/人民币柜台：名称带这些标记的一律不是正股
+            hk_noise = ("购", "沽", "牛", "熊", "-R", "-WR", "股权", "债", "证")
+            if is_hk and any(w in name for w in hk_noise):
+                continue
+            if is_hk:
+                key = ("hk", code)
+                if key in seen:
+                    continue
+                seen.add(key)
+                out.append({"name": name, "code": code, "market": "hk", "classify": cls})
                 continue
             if not is_stock_code(code):
                 continue
@@ -77,6 +90,42 @@ def em_stock(code, tries=3):
             time.sleep(0.5)
     return {}
 
+
+def em_hk_stock(code, tries=2):
+    """东财港股估值/行业快照；push2 不可用时返回 {}，由调用方回退名称库行业。
+
+    港股 secid 前缀是 116，与 A 股的 0/1 不同。
+    """
+    for _ in range(tries):
+        try:
+            c = '0' * max(0, 5 - len((code or '').strip())) + (code or '').strip()
+            d = json.loads(http_get(
+                f'http://push2.eastmoney.com/api/qt/stock/get?secid=116.{c}'
+                f'&fields=f43,f57,f58,f116,f117,f127,f128,f162,f167,f168,f48'))
+            data = d.get('data') or {}
+            if not data:
+                continue
+
+            def x2(v):
+                try:
+                    return float(v) / 100.0
+                except Exception:
+                    return None
+
+            def f1(v):
+                try:
+                    return float(v)
+                except Exception:
+                    return None
+
+            return {'total_mv': f1(data.get('f116')), 'float_mv': f1(data.get('f117')),
+                    'industry': data.get('f127') or '', 'board': data.get('f128') or '',
+                    'name': data.get('f58') or '', 'pe': x2(data.get('f162')),
+                    'pb': x2(data.get('f167')), 'turnover': x2(data.get('f168')),
+                    'amount': f1(data.get('f48'))}
+        except Exception:
+            time.sleep(0.5)
+    return {}
 
 def em_quote(code, tries=2):
     """东财个股行情（A股/科创板/北交所，UTF-8 JSON）。新浪缺价时兜底。"""
