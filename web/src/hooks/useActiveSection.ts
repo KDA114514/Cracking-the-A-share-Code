@@ -12,9 +12,14 @@ export function useActiveSection(ids: string[], enabled: boolean): string {
     }
     let frame = 0;
 
+    // 页面滚动发生在 .content 内部（.app 定高、overflow 在里面），
+    // 所以量视口高度和滚动位置都要取这个容器，而不是 window。
+    const scroller = document.querySelector<HTMLElement>('.app > main.content');
+
     const update = () => {
       frame = 0;
-      const limit = Math.max(96, window.innerHeight * 0.3);
+      const viewport = scroller ? scroller.clientHeight : window.innerHeight;
+      const limit = Math.max(96, viewport * 0.3);
       let current = list[0] ?? '';
       for (const id of list) {
         const element = document.getElementById(id);
@@ -22,8 +27,11 @@ export function useActiveSection(ids: string[], enabled: boolean): string {
           current = id;
         }
       }
-      const bottom = window.innerHeight + window.scrollY;
-      if (bottom >= document.documentElement.scrollHeight - 8) {
+      const scrolled = scroller
+        ? scroller.scrollTop + scroller.clientHeight
+        : window.innerHeight + window.scrollY;
+      const total = scroller ? scroller.scrollHeight : document.documentElement.scrollHeight;
+      if (scrolled >= total - 8) {
         current = list[list.length - 1] ?? current;
       }
       setActive(current);
@@ -36,13 +44,14 @@ export function useActiveSection(ids: string[], enabled: boolean): string {
     };
 
     update();
-    window.addEventListener('scroll', onScroll, { passive: true });
+    const target: HTMLElement | Window = scroller ?? window;
+    target.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll);
     return () => {
       if (frame) {
         cancelAnimationFrame(frame);
       }
-      window.removeEventListener('scroll', onScroll);
+      target.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
   }, [key, enabled]);
