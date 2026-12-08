@@ -3,6 +3,7 @@
 港股走腾讯 hk 接口（通达信代码表不含港股，只能走公网）。
 """
 import re
+from datetime import datetime
 
 from core.codes import market_of
 from core.net import http_get
@@ -38,10 +39,17 @@ def hk_stock(code):
         if not prev:
             return None
         chg = price - prev
+        stamp = f[30].strip().replace('/', '-')
+        try:
+            snapshot = datetime.strptime(stamp, '%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            date, time = '', ''
+        else:
+            date, time = snapshot.date().isoformat(), snapshot.time().isoformat()
         return {'name': f[1], 'code': c, 'market': 'hk', 'price': price,
                 'prev_close': prev, 'open': fnum(5) or price,
                 'high': fnum(33) or price, 'low': fnum(34) or price,
-                'volume': fnum(6), 'amount': None, 'date': '', 'time': '',
+                'volume': fnum(6), 'amount': None, 'date': date, 'time': time,
                 'chg': chg, 'chg_pct': chg / prev * 100,
                 'pe': fnum(39) or None, 'total_mv': (fnum(45) * 1e8) or None}
     except Exception:

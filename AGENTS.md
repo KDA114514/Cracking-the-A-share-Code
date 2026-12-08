@@ -43,3 +43,9 @@ git fetch origin main && git checkout -b <name> origin/main
 不要基于本地合并产物开分支 —— 本地 merge commit 的 tree 可能与远端相同但 SHA 不同，GitHub 会判成冲突。
 
 合并时带 `--delete-branch`；用 `gh pr close` 关闭的 PR 要手动补删分支。
+
+## 维护验收
+
+- 报告 HTML 在隔离的 iframe 中运行。改动嵌入方式时，用真实报告操作图表、切换日期和主题。
+- 日志轮转要看归档是否按留存数清理；看到启动与访问日志就只算验证了落盘。
+- 行情合并后对照源响应核对日期和时间，包含盘后快照。设置自动保存要操作后刷新，并检查存储失败时的反馈。

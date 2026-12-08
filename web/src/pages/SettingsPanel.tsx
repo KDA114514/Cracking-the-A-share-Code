@@ -85,7 +85,11 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
           </div>
         </div>
         <p className="hint">隐藏后顶部留一条细把手，点它即可恢复。</p>
-        <p className="hint">改动即时生效并已记住，下次打开沿用。</p>
+        {prefs.saveFailed ? (
+          <p className="field-error" role="status">改动已生效，浏览器无法保存，刷新后可能恢复原设置。</p>
+        ) : (
+          <p className="hint">改动即时生效，并自动保存。</p>
+        )}
       </div>
 
       <div className="card">

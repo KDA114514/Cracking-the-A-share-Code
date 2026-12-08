@@ -1,11 +1,12 @@
 # -*- coding: utf-8 -*-
 """运行期日志：启动、访问、异常都落盘。
 
-默认写到「个股推荐诊断/logs/server-YYYYMMDD.log」，按天滚动。
+默认写到「个股推荐诊断/logs/server.log」，按天滚动为 server.log.YYYYMMDD。
 LOG_LEVEL=off 可整体关闭；LOG_DIR 可改落盘目录。
 """
 import logging
 import os
+import re
 import sys
 from logging.handlers import TimedRotatingFileHandler
 
@@ -51,6 +52,7 @@ def setup():
             os.path.join(LOG_DIR, '%s.log' % LOG_NAME),
             when='midnight', backupCount=14, encoding='utf-8')
         handler.suffix = '%Y%m%d'
+        handler.extMatch = re.compile(r'\A[0-9]{8}\Z')
     except OSError as exc:
         # 目录不可写时退回到 stdout，不要让日志把服务拖死
         print('[日志] 无法写文件（%s），改用标准输出' % exc, file=sys.stderr)
