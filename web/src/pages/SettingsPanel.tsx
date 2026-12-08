@@ -20,13 +20,11 @@ const REPORT_LABELS: [string, string][] = [
   ['weekly', '周度策略'],
 ];
 
-const SAVED_TEXT = '已保存，请点各页右下角刷新按钮重新加载';
 const OFFLINE_TEXT = '需运行「启动.bat」，且手机与电脑在同一局域网（报告也可走公网云端）。';
 
 export default function SettingsPanel({ prefs }: SettingsPanelProps) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [offline, setOffline] = useState(false);
-  const [saved, setSaved] = useState('');
 
   const loadHealth = useCallback(() => {
     getHealth()
@@ -44,10 +42,6 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
     loadHealth();
   }, [loadHealth]);
 
-  const save = () => {
-    prefs.persist();
-    setSaved(SAVED_TEXT);
-  };
 
   return (
     <>
@@ -91,8 +85,7 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
           </div>
         </div>
         <p className="hint">隐藏后顶部留一条细把手，点它即可恢复。</p>
-        <button type="button" className="btn-solid" onClick={save}>保存</button>
-        {saved ? <p className="saved" role="status">{saved}</p> : null}
+        <p className="hint">改动即时生效并已记住，下次打开沿用。</p>
       </div>
 
       <div className="card">

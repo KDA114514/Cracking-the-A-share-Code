@@ -8,7 +8,6 @@ export interface UsePreferences {
   barHidden: boolean;
   setMode: (mode: ThemeMode) => void;
   setBarHidden: (hidden: boolean) => void;
-  persist: () => void;
 }
 
 const KEY = ['wza', 'prefs'].join('-');
@@ -59,23 +58,29 @@ export function usePreferences(): UsePreferences {
     return () => query.removeEventListener('change', onChange);
   }, []);
 
-  const setMode = useCallback((mode: ThemeMode) => {
-    setStored((prev) => ({ ...prev, mode }));
+  // 改动即落盘：切换本身就是明确意图，不需要再点「保存」。
+  // 写盘用函数式更新里算好的 next，避免读到上一帧的 stored。
+  const update = useCallback((patch: Partial<Stored>) => {
+    setStored((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        window.localStorage.setItem(KEY, JSON.stringify(next));
+      } catch {
+        // 隐私模式等写不进去的情况：内存里的状态仍然生效，只是不持久
+      }
+      return next;
+    });
   }, []);
 
-  const setBarHidden = useCallback((barHidden: boolean) => {
-    setStored((prev) => ({ ...prev, barHidden }));
-  }, []);
+  const setMode = useCallback((mode: ThemeMode) => update({ mode }), [update]);
 
-  const persist = useCallback(() => {
-    try {
-      window.localStorage.setItem(KEY, JSON.stringify(stored));
-    } catch {
-      return;
-    }
-  }, [stored]);
+  const setBarHidden = useCallback(
+    (barHidden: boolean) => update({ barHidden }),
+    [update],
+  );
 
-  return { mode: stored.mode, resolved, barHidden: stored.barHidden, setMode, setBarHidden, persist };
+
+  return { mode: stored.mode, resolved, barHidden: stored.barHidden, setMode, setBarHidden };
 }
 
 export default usePreferences;
