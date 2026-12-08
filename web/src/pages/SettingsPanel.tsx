@@ -25,6 +25,7 @@ const OFFLINE_TEXT = '需运行「启动.bat」，且手机与电脑在同一局
 export default function SettingsPanel({ prefs }: SettingsPanelProps) {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [offline, setOffline] = useState(false);
+  const [notice, setNotice] = useState('');
 
   const loadHealth = useCallback(() => {
     getHealth()
@@ -42,6 +43,25 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
     loadHealth();
   }, [loadHealth]);
 
+  useEffect(() => {
+    if (!notice) {
+      return;
+    }
+    const timer = window.setTimeout(() => setNotice(''), 2000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const apply = useCallback(
+    (patch: { mode?: ThemeMode; barHidden?: boolean }) => {
+      const failed = patch.mode !== undefined
+        ? prefs.setMode(patch.mode)
+        : patch.barHidden !== undefined
+          ? prefs.setBarHidden(patch.barHidden)
+          : false;
+      setNotice(failed ? '已生效，未能保存' : '已保存');
+    },
+    [prefs],
+  );
 
   return (
     <>
@@ -56,7 +76,7 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
                 type="button"
                 className={prefs.mode === mode.id ? 'seg-item on' : 'seg-item'}
                 aria-pressed={prefs.mode === mode.id}
-                onClick={() => prefs.setMode(mode.id)}
+                onClick={() => apply({ mode: mode.id })}
               >
                 {mode.label}
               </button>
@@ -70,7 +90,7 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
               type="button"
               className={prefs.barHidden ? 'seg-item' : 'seg-item on'}
               aria-pressed={!prefs.barHidden}
-              onClick={() => prefs.setBarHidden(false)}
+              onClick={() => apply({ barHidden: false })}
             >
               显示
             </button>
@@ -78,18 +98,15 @@ export default function SettingsPanel({ prefs }: SettingsPanelProps) {
               type="button"
               className={prefs.barHidden ? 'seg-item on' : 'seg-item'}
               aria-pressed={prefs.barHidden}
-              onClick={() => prefs.setBarHidden(true)}
+              onClick={() => apply({ barHidden: true })}
             >
               隐藏
             </button>
           </div>
         </div>
-        <p className="hint">隐藏后顶部留一条细把手，点它即可恢复。</p>
-        {prefs.saveFailed ? (
-          <p className="field-error" role="status">改动已生效，浏览器无法保存，刷新后可能恢复原设置。</p>
-        ) : (
-          <p className="hint">改动即时生效，并自动保存。</p>
-        )}
+        {notice ? (
+          <p className="field-notice" role="status">{notice}</p>
+        ) : null}
       </div>
 
       <div className="card">

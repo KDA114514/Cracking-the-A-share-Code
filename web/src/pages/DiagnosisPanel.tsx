@@ -13,6 +13,9 @@ const QUICK_NAMES = ['通富微电', '泛微网络', '国电南瑞', '东方电�
 
 const PART_IDS = ['dpart1', 'dpart2', 'dpart3'];
 
+// 新结果默认展开第一块：三块全关时用户只看得到三行标题，而 ① 已被标成 current。
+const OPEN_FIRST_PART = { dpart1: true };
+
 const PART_TITLES = ['① 市场行为影响', '② 自身炒作逻辑', '③ 短线交易策略'];
 
 const EMPTY_QUERY_TEXT = '请输入股票名称或 6 位 A 股代码';
@@ -161,7 +164,7 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
       return;
     }
     setFieldError('');
-    setOpenParts({});
+    setOpenParts(OPEN_FIRST_PART);
     setLastQuery(q);
     diag.diagnose(q);
   }, [diag]);
@@ -176,7 +179,7 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
     diag.fill(candidate.name);
     diag.hideCandidates();
     setFieldError('');
-    setOpenParts({});
+    setOpenParts(OPEN_FIRST_PART);
     setLastQuery(candidate.code);
     diag.diagnose(candidate.code);
   }, [diag]);
@@ -185,7 +188,7 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
     diag.fill(name);
     diag.hideCandidates();
     setFieldError('');
-    setOpenParts({});
+    setOpenParts(OPEN_FIRST_PART);
     setLastQuery(name);
     diag.diagnose(name);
   }, [diag]);

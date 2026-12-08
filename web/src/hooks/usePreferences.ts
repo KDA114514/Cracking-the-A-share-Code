@@ -7,8 +7,8 @@ export interface UsePreferences {
   resolved: 'light' | 'dark';
   barHidden: boolean;
   saveFailed: boolean;
-  setMode: (mode: ThemeMode) => void;
-  setBarHidden: (hidden: boolean) => void;
+  setMode: (mode: ThemeMode) => boolean;
+  setBarHidden: (hidden: boolean) => boolean;
 }
 
 const KEY = ['wza', 'prefs'].join('-');
@@ -68,8 +68,10 @@ export function usePreferences(): UsePreferences {
     try {
       window.localStorage.setItem(KEY, JSON.stringify(next));
       setSaveFailed(false);
+      return false;
     } catch {
       setSaveFailed(true);
+      return true;
     }
   }, []);
 
