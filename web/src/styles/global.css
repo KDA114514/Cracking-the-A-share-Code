@@ -40,6 +40,13 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
 .up{color:var(--up);font-weight:600}
 .down{color:var(--down);font-weight:600}
 .lead{background:var(--accent-bg);border:1px solid var(--lead-line);border-radius:10px;padding:12px 15px;margin-bottom:16px;font-size:13px;line-height:1.8}
+.basis{padding:0}
+.basis>summary{padding:9px 12px;cursor:pointer;font-size:12.5px;line-height:1.7;list-style:none}
+.basis>summary::-webkit-details-marker{display:none}
+.basis>summary::after{content:'展开';float:right;color:var(--accent);font-size:12px;margin-left:10px}
+.basis[open]>summary::after{content:'收起'}
+.basis[open]>summary{border-bottom:1px solid var(--lead-line)}
+.basis-body{padding:9px 12px;font-size:12.5px;line-height:1.8}
 .explain{padding-left:18px;font-size:13px;line-height:1.9}
 .srclist{padding-left:18px;font-size:12px;line-height:1.9;color:var(--sub)}
 .field-error{color:var(--up);font-size:13px;margin:6px 0 10px}
