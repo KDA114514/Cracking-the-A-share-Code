@@ -141,6 +141,11 @@ th{background:var(--th);color:var(--sub);font-weight:600;white-space:nowrap}
   table{font-size:12px}
   th,td{padding:7px 6px}
   .fab{right:14px;bottom:80px}
+
+  /* 报告容器：手机上把外层留白压到最小，把宽度让给 iframe 里的正文。
+     报告正文的排版由生成器决定，不归本仓；这里只负责别让外壳再吃掉宽度。 */
+  .card.report{padding:0;border:0;background:none}
+  .report-frame{border-radius:0}
 }
 @media (prefers-reduced-motion:reduce){
   *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
