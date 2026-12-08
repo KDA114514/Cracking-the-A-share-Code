@@ -26,11 +26,12 @@ def em_suggest_multi(keyword, count=20):
         rows = ((d.get('QuotationCodeTable') or {}).get('Data') or [])
         out = []
         seen = set()
-        # 噪音类别：期货/美股OTC/基金/板块/可转债等一律排除
-        noise = {'HKSTOCKF', 'OTCBB', 'OTCFUND', 'BK', 'BC', 'CFF', 'SF', 'EF',
-                 'FF', 'ZS', 'ZQ', 'HJ', 'WH', 'FUND', 'ETF', 'TRUST', '34', 'INDEX'}
+        # 噪音类别：期货/美股OTC/基金/板块/可转债等一律排除。
+        # 东财返回的 'Classify' 是首字母大写（'Index'/'Fund'），不是全大写，比较前统一转小写。
+        noise = {'hkstockf', 'otcbb', 'otcfund', 'bk', 'bc', 'cff', 'sf', 'ef',
+                 'ff', 'zs', 'zq', 'hj', 'wh', 'fund', 'etf', 'trust', '34', 'index'}
         for it in rows:
-            cls = it.get('Classify') or ''
+            cls = (it.get('Classify') or '').strip().lower()
             code = str(it.get('Code') or '').strip()
             name = (it.get('Name') or '').strip()
             if not name or cls in noise:

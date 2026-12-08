@@ -35,12 +35,17 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
     const receiveHeight = (event: MessageEvent) => {
       if (event.origin !== 'null' || event.source !== frameRef.current?.contentWindow) return;
       const { type, height: next } = event.data ?? {};
+      // 子文档加载完成时的握手：此刻它的监听器才装好，首次主题在这时补发。
+      if (type === 'wza-report-ready') {
+        event.source?.postMessage({ type: 'wza-report-theme', dark: theme === 'dark' }, '*');
+        return;
+      }
       if (type !== 'wza-report-height' || !Number.isSafeInteger(next) || next <= 0) return;
       setSize({ doc: srcDoc, height: Math.min(next + 16, MAX_REPORT_HEIGHT) });
     };
     window.addEventListener('message', receiveHeight);
     return () => window.removeEventListener('message', receiveHeight);
-  }, [mounted, view.phase, srcDoc]);
+  }, [mounted, view.phase, srcDoc, theme]);
 
   return (
     <>

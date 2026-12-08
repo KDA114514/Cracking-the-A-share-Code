@@ -191,6 +191,9 @@
     new ResizeObserver(measure).observe(body);
     window.addEventListener('resize', measure);
     measure();
+    // 子文档就绪后主动握手：父页的 postMessage 可能早于这里注册监听器，
+    // postMessage 不会重放，首投就丢了。由这边发起，父页收到后再回主题。
+    window.parent.postMessage({ type: 'wza-report-ready' }, '*');
   }
 
   if (document.readyState === 'complete') start();
