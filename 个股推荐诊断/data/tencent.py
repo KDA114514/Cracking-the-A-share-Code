@@ -1,9 +1,51 @@
 # -*- coding: utf-8 -*-
-"""腾讯行情数据源：只用于补充 PE/PB/市值/换手/振幅（东财失败时兜底）。"""
+"""腾讯行情数据源：A 股用于补充 PE/PB/市值/换手/振幅（东财失败时兜底）；
+港股走腾讯 hk 接口（通达信代码表不含港股，只能走公网）。
+"""
 import re
 
 from core.codes import market_of
 from core.net import http_get
+
+
+def hk_code(code):
+    """港股代码补足 5 位：700 → 00700。"""
+    c = (code or '').strip()
+    return '0' * max(0, 5 - len(c)) + c
+
+
+def hk_stock(code):
+    """腾讯港股行情；失败返回 None。"""
+    try:
+        c = hk_code(code)
+        txt = http_get(f'http://qt.gtimg.cn/q=hk{c}',
+                       {'Referer': 'https://gu.qq.com/'}, 'gbk')
+        m = re.search(r'="([^"]*)"', txt)
+        if not m:
+            return None
+        f = m.group(1).split('~')
+        if len(f) < 35 or not f[1]:
+            return None
+
+        def fnum(i):
+            try:
+                return float(f[i])
+            except Exception:
+                return 0.0
+
+        price = fnum(3)
+        prev = fnum(4)
+        if not prev:
+            return None
+        chg = price - prev
+        return {'name': f[1], 'code': c, 'market': 'hk', 'price': price,
+                'prev_close': prev, 'open': fnum(5) or price,
+                'high': fnum(33) or price, 'low': fnum(34) or price,
+                'volume': fnum(6), 'amount': None, 'date': '', 'time': '',
+                'chg': chg, 'chg_pct': chg / prev * 100,
+                'pe': fnum(39) or None, 'total_mv': (fnum(45) * 1e8) or None}
+    except Exception:
+        return None
 
 
 def tencent_stock(code):
