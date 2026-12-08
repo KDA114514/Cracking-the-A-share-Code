@@ -18,12 +18,20 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
   const view = useReport(kind);
   const theme = useDocumentTheme();
   const frameRef = useRef<HTMLIFrameElement>(null);
-  const srcDoc = useMemo(() => prepareReportDocument(view.html, theme), [view.html, theme]);
+  // 主题不进 srcDoc/key：切主题时靠 postMessage 让文档自己换肤，避免整篇重解析。
+  const srcDoc = useMemo(() => prepareReportDocument(view.html, 'light'), [view.html]);
   const [size, setSize] = useState<{ doc: string; height: number }>();
   const height = size?.doc === srcDoc ? size.height : undefined;
+  // 非当前页不挂 iframe：三个报告页常驻时会有三份完整文档同时占内存。
+  const mounted = Boolean(active);
 
   useEffect(() => {
-    if (!active || view.phase !== 'ready') return;
+    if (!mounted || view.phase !== 'ready') return;
+    frameRef.current?.contentWindow?.postMessage({ type: 'wza-report-theme', dark: theme === 'dark' }, '*');
+  }, [mounted, view.phase, theme, srcDoc]);
+
+  useEffect(() => {
+    if (!mounted || view.phase !== 'ready') return;
     const receiveHeight = (event: MessageEvent) => {
       if (event.origin !== 'null' || event.source !== frameRef.current?.contentWindow) return;
       const { type, height: next } = event.data ?? {};
@@ -32,7 +40,7 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
     };
     window.addEventListener('message', receiveHeight);
     return () => window.removeEventListener('message', receiveHeight);
-  }, [active, view.phase, srcDoc]);
+  }, [mounted, view.phase, srcDoc]);
 
   return (
     <>
@@ -61,10 +69,10 @@ export default function ReportPage({ kind, emptyText, hint, active }: ReportPage
         </div>
       ) : null}
 
-      {view.phase === 'ready' ? (
+      {view.phase === 'ready' && mounted ? (
         <div className="card report">
           <iframe
-            key={`${view.date}:${theme}`}
+            key={view.date}
             ref={frameRef}
             className="report-frame"
             title="报告内容"

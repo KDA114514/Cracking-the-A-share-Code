@@ -59,49 +59,6 @@
     return [(hue * 60 + 360) % 360, saturation, lightness];
   }
 
-  function applyDarkTheme() {
-    const style = document.createElement('style');
-    style.textContent = darkVars;
-    document.head.appendChild(style);
-
-    for (const element of [document.body, ...document.body.querySelectorAll('*')]) {
-      if (!(element instanceof HTMLElement) || skipTags.has(element.tagName)) continue;
-      const computed = getComputedStyle(element);
-      const background = parseColor(computed.backgroundColor);
-      if (background && background.a > 0.6) {
-        const [hue, saturation, lightness] = toHsl(background);
-        if (lightness > 0.72) {
-          element.style.backgroundColor = saturation < 0.12
-            ? (lightness > 0.985 ? '#171c22' : '#12171d')
-            : `hsl(${Math.round(hue)} ${Math.round(Math.min(saturation, 0.7) * 100)}% 18%)`;
-        }
-      }
-      const foreground = parseColor(computed.color);
-      if (foreground) {
-        const [hue, saturation, lightness] = toHsl(foreground);
-        if (lightness < 0.5) {
-          const level = Math.min(Math.max(saturation, 0.35), 0.85);
-          element.style.color = saturation < 0.12
-            ? '#eaeff5'
-            : `hsl(${Math.round(hue)} ${Math.round(level * 100)}% 74%)`;
-        }
-      }
-      for (const side of borderSides) {
-        if (!parseFloat(computed[`border${side}Width`])) continue;
-        const colorKey = `border${side}Color`;
-        const border = parseColor(computed[colorKey]);
-        if (border && border.a > 0.3) {
-          const [hue, saturation, lightness] = toHsl(border);
-          if (lightness > 0.6) {
-            element.style[colorKey] = saturation < 0.15
-              ? '#262c33'
-              : `hsl(${Math.round(hue)} ${Math.round(Math.min(saturation, 0.6) * 100)}% 28%)`;
-          }
-        }
-      }
-    }
-  }
-
   // 手机端内容层排版。报告 HTML 由仓外生成器产出，只带 1024/720 两个断点，
   // 且 720 那档只改列数与表格滚动，正文仍是桌面字号与留白，390 宽下一行只剩
   // 十几个字。这里按 iframe 实测宽度补一套窄屏规则，不动桌面。
@@ -128,10 +85,83 @@
     (document.head || document.documentElement).appendChild(style);
   }
 
+  // 主题由父页面用 postMessage 通知，不再靠改 React key 重建 iframe。
+  // 记录改过的内联样式，切回浅色时能原样还原，文档本身不重新解析。
+  const touched = [];
+  function applyDarkTheme() {
+    if (document.getElementById('wza-report-dark')) return;
+    const style = document.createElement('style');
+    style.id = 'wza-report-dark';
+    style.textContent = darkVars;
+    (document.head || document.documentElement).appendChild(style);
+
+    for (const element of [document.body, ...document.body.querySelectorAll('*')]) {
+      if (!(element instanceof HTMLElement) || skipTags.has(element.tagName)) continue;
+      const computed = getComputedStyle(element);
+      const backgroundColor = computed.backgroundColor;
+      const foreground = computed.color;
+      const background = parseColor(backgroundColor);
+      const borderColors = borderSides.map((side) => computed[`border${side}Color`]);
+      touched.push({ element, background: element.style.backgroundColor, color: element.style.color,
+        borders: borderSides.map((side) => element.style[`border${side}Color`]) });
+      if (background && background.a > 0.6) {
+        const [hue, saturation, lightness] = toHsl(background);
+        if (lightness > 0.72) {
+          element.style.backgroundColor = saturation < 0.12
+            ? (lightness > 0.985 ? '#171c22' : '#12171d')
+            : `hsl(${Math.round(hue)} ${Math.round(Math.min(saturation, 0.7) * 100)}% 18%)`;
+        }
+      }
+      const ink = parseColor(foreground);
+      if (ink) {
+        const [hue, saturation, lightness] = toHsl(ink);
+        if (lightness < 0.5) {
+          const level = Math.min(Math.max(saturation, 0.35), 0.85);
+          element.style.color = saturation < 0.12
+            ? '#eaeff5'
+            : `hsl(${Math.round(hue)} ${Math.round(level * 100)}% 74%)`;
+        }
+      }
+      borderSides.forEach((side, index) => {
+        if (!parseFloat(computed[`border${side}Width`])) return;
+        const border = parseColor(borderColors[index]);
+        if (border && border.a > 0.3) {
+          const [hue, saturation, lightness] = toHsl(border);
+          if (lightness > 0.6) {
+            element.style[`border${side}Color`] = saturation < 0.15
+              ? '#262c33'
+              : `hsl(${Math.round(hue)} ${Math.round(Math.min(saturation, 0.6) * 100)}% 28%)`;
+          }
+        }
+      });
+    }
+  }
+
+  function clearDarkTheme() {
+    for (const record of touched) {
+      record.element.style.backgroundColor = record.background;
+      record.element.style.color = record.color;
+      borderSides.forEach((side, index) => {
+        record.element.style[`border${side}Color`] = record.borders[index];
+      });
+    }
+    touched.length = 0;
+    document.getElementById('wza-report-dark')?.remove();
+  }
+
   function start() {
     const body = document.body;
-    if (script.dataset.theme === 'dark') applyDarkTheme();
+    let themedDark = script.dataset.theme === 'dark';
+    if (themedDark) applyDarkTheme();
     applyPhoneLayout();
+    window.addEventListener('message', (event) => {
+      const data = event.data || {};
+      if (data.type !== 'wza-report-theme' || typeof data.dark !== 'boolean') return;
+      if (data.dark === themedDark) return;
+      themedDark = data.dark;
+      if (themedDark) applyDarkTheme();
+      else clearDarkTheme();
+    });
     let previousHeight = 0;
     const measure = () => {
       if (!document.documentElement.clientWidth) return;
