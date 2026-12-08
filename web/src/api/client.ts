@@ -11,16 +11,39 @@ import type {
   SuggestResponse,
 } from './types';
 
+// 同一个 key 的在途请求合并成一份，短时间内重复调用直接复用结果。
+// 这一层用来抵消两个来源：StrictMode 下 effect 双执行，以及多个组件各自取同一份数据。
+const inflight = new Map<string, Promise<unknown>>();
+const CACHE_MS = 1500;
+const cached = new Map<string, { at: number; value: unknown }>();
+
 function getJson<T>(path: string, params: Record<string, string | undefined> = {}): Promise<T> {
   const query = Object.entries(params)
     .filter((entry): entry is [string, string] => entry[1] !== undefined)
     .map(([key, value]) => `${key}=${encodeURIComponent(value)}`)
     .join('&');
+  const url = query ? `${path}?${query}` : path;
 
-  return fetch(query ? `${path}?${query}` : path).then(async (response) => {
-    const data: unknown = await response.json();
-    return data as T;
-  });
+  const hit = cached.get(url);
+  if (hit && Date.now() - hit.at < CACHE_MS) {
+    return Promise.resolve(hit.value as T);
+  }
+  const running = inflight.get(url);
+  if (running) {
+    return running as Promise<T>;
+  }
+
+  const task = fetch(url)
+    .then(async (response) => {
+      const data: unknown = await response.json();
+      cached.set(url, { at: Date.now(), value: data });
+      return data as T;
+    })
+    .finally(() => {
+      inflight.delete(url);
+    });
+  inflight.set(url, task);
+  return task;
 }
 
 export function getDiagnosis({ q, code }: DiagnoseQuery = {}): Promise<DiagnoseResponse> {
