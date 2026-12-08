@@ -19,14 +19,24 @@ button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
 button:disabled{cursor:default}
 body{background:var(--bg);color:var(--ink);font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.7;font-size:14px;-webkit-tap-highlight-color:transparent}
 button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.app{min-height:100vh}
+/* 定高容器 + 内部滚动：底栏用 absolute 贴 .app 底边，而不是 fixed 贴 layout viewport。
+   iOS Safari 展开工具条时 visual viewport 变矮、layout viewport 不变，fixed:bottom:0
+   会被工具条盖掉一截。100dvh 跟随 dynamic viewport，配合内部滚动就不再有那个差值。
+   不支持 dvh 的浏览器回落到 100vh（下面两行按顺序覆盖）。 */
+.app{height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.app>main.content{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;width:100%}
 .appbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 16px;background:var(--appbar);color:var(--appbar-ink);border-bottom:1px solid var(--line)}
 .appbar-title{font-size:18px;font-weight:600}
 .appbar-btn{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px;color:var(--appbar-ink)}
 .appbar-btn[aria-current="page"]{background:var(--accent-bg);color:var(--accent)}
 .bar-handle{position:fixed;top:0;left:0;right:0;height:20px;z-index:31}
 .bar-handle::after{content:'';display:block;width:36px;height:4px;border-radius:2px;background:var(--sub);opacity:.5;margin:8px auto 0}
-.content{max-width:1080px;margin:0 auto;padding:16px 20px 96px}
+/* 底距 = 底栏高度(约 62px) + 安全区 + 呼吸空间。内部滚动时这段 padding 随内容滚走，
+   不会被底栏永久占住，所以比原来 fixed 布局下的 96px 可以小一点。 */
+.content{max-width:1080px;margin:0 auto;padding:16px 20px 80px;box-sizing:border-box}
+@supports(padding:env(safe-area-inset-bottom)){
+  .content{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+}
 .page{display:none}
 .page.active{display:block;animation:page-in .18s ease}
 @keyframes page-in{from{opacity:0}to{opacity:1}}
@@ -132,16 +142,25 @@ th{background:var(--th);color:var(--sub);font-weight:600;white-space:nowrap}
 .empty{text-align:center;padding:40px 20px}
 .empty-title{font-size:15px;margin-bottom:8px}
 .empty .btn-ghost{margin-top:14px}
-.fab{position:fixed;right:20px;bottom:84px;z-index:35;width:52px;height:52px;border-radius:26px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+/* 与底栏同一套参照物，否则工具条展开时刷新按钮也会被盖住 */
+.fab{position:absolute;right:20px;bottom:calc(62px + 22px);z-index:35;width:52px;height:52px;border-radius:26px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 16px rgba(0,0,0,.28)}
+@supports(padding:env(safe-area-inset-bottom)){
+  .fab{bottom:calc(84px + env(safe-area-inset-bottom))}
+}
 .fab:disabled{opacity:.55}
-.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--nav);border-top:1px solid var(--line)}
+/* absolute 而非 fixed：参照物是 .app（定高、跟随 dynamic viewport），
+   所以工具条展开时它跟着视口一起上移，不会被盖住。 */
+.tabbar{position:absolute;left:0;right:0;bottom:0;z-index:40;background:var(--nav);border-top:1px solid var(--line);flex:0 0 auto}
+@supports(padding:env(safe-area-inset-bottom)){
+  .tabbar{padding-bottom:env(safe-area-inset-bottom)}
+}
 .tabbar-inner{max-width:1080px;margin:0 auto;display:flex}
 .tabitem{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:8px 4px 10px;min-height:56px;color:var(--sub);font-size:12px}
 .tabitem.active{color:var(--accent)}
 .foot{font-size:12px;color:var(--sub);border-top:1px solid var(--line);margin-top:24px;padding-top:16px;line-height:1.9}
 @media (max-width:640px){
   .appbar{height:52px}
-  .content{padding:12px 12px 96px}
+  .content{padding:12px 12px 76px}
   .card{padding:14px}
   .searchbox>button{width:100%}
   .secnav{flex-wrap:nowrap;overflow-x:auto}
@@ -149,7 +168,11 @@ th{background:var(--th);color:var(--sub);font-weight:600;white-space:nowrap}
   .tabitem{font-size:11px}
   table{font-size:12px}
   th,td{padding:7px 6px}
-  .fab{right:14px;bottom:80px}
+  .fab{right:14px;bottom:calc(62px + 16px)}
+  @supports(padding:env(safe-area-inset-bottom)){
+    .content{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+    .fab{bottom:calc(78px + env(safe-area-inset-bottom))}
+  }
 
   /* 报告容器：手机上把外层留白压到最小，把宽度让给 iframe 里的正文。
      报告正文的排版由生成器决定，不归本仓；这里只负责别让外壳再吃掉宽度。 */
