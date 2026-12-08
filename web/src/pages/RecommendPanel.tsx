@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { RecommendationBasis, RecommendationCategoryId, RecommendationStock, RemovedStock } from '../api/types';
 import { htmlText } from '../components/legacyText';
 import RefreshFab from '../components/RefreshFab';
@@ -25,11 +25,42 @@ function changeClass(value: unknown): 'up' | 'down' {
   return text.trim().indexOf('-') === 0 ? 'down' : 'up';
 }
 
+// 手机上这段元信息原先整屏铺开挡在卡片顶部，默认收成一行摘要；桌面上当脚注看没问题，保持原样铺开。
+function useNarrow(): boolean {
+  const query = '(max-width: 640px)';
+  const [narrow, setNarrow] = useState(() => (window.matchMedia ? window.matchMedia(query).matches : false));
+  useEffect(() => {
+    if (!window.matchMedia) {
+      return;
+    }
+    const mql = window.matchMedia(query);
+    const onChange = () => setNarrow(mql.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+  return narrow;
+}
+
 function BasisLead({ basis }: { basis: RecommendationBasis }) {
+  const narrow = useNarrow();
+  const body = (
+    <>
+      {!narrow ? <>依据：<b>{htmlText(basis.closeReport)}</b> + <b>{htmlText(basis.policyRadar)}</b>。</> : null}
+      {htmlText(basis.note)}<br />行情：{htmlText(basis.quoteSource)}。外部检索：{htmlText(basis.research)}。
+    </>
+  );
+  if (!narrow) {
+    return <div className="lead">{body}</div>;
+  }
   return (
-    <div className="lead">
-      依据：<b>{htmlText(basis.closeReport)}</b> + <b>{htmlText(basis.policyRadar)}</b>。{htmlText(basis.note)}<br />行情：{htmlText(basis.quoteSource)}。外部检索：{htmlText(basis.research)}。
-    </div>
+    <details className="lead basis">
+      <summary>依据来源</summary>
+      <div className="basis-body">
+        收盘报告：<b>{htmlText(basis.closeReport)}</b><br />
+        政策雷达：<b>{htmlText(basis.policyRadar)}</b><br />
+        {body}
+      </div>
+    </details>
   );
 }
 

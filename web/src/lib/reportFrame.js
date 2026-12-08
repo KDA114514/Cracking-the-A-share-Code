@@ -102,9 +102,36 @@
     }
   }
 
+  // 手机端内容层排版。报告 HTML 由仓外生成器产出，只带 1024/720 两个断点，
+  // 且 720 那档只改列数与表格滚动，正文仍是桌面字号与留白，390 宽下一行只剩
+  // 十几个字。这里按 iframe 实测宽度补一套窄屏规则，不动桌面。
+  const phoneCss = `
+    @media (max-width: 640px) {
+      body { font-size: 13.5px; line-height: 1.75; }
+      .wrap { padding: 10px; }
+      .masthead { padding: 14px 14px; border-radius: 10px; margin-bottom: 12px; }
+      .masthead h1 { font-size: 17px; line-height: 1.45; letter-spacing: 0; }
+      .concl { padding: 10px 12px; margin-top: 10px; font-size: 13.5px; line-height: 1.75; }
+      .card { padding: 12px 12px; }
+      .muted, .note { font-size: 12px; line-height: 1.7; }
+      .idx-grid { gap: 8px; }
+      h2 { font-size: 15px; }
+      h3 { font-size: 13.5px; }
+      table { font-size: 12px; }
+      th, td { padding: 6px 5px; }
+    }
+  `;
+
+  function applyPhoneLayout() {
+    const style = document.createElement('style');
+    style.textContent = phoneCss;
+    (document.head || document.documentElement).appendChild(style);
+  }
+
   function start() {
     const body = document.body;
     if (script.dataset.theme === 'dark') applyDarkTheme();
+    applyPhoneLayout();
     let previousHeight = 0;
     const measure = () => {
       if (!document.documentElement.clientWidth) return;
