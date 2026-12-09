@@ -43,15 +43,17 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
     name = q.get('name') or e.get('name') or matched or code
     name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
 
+    # 腾讯一次就把成交额/PB/换手率给全了，东财只当补充——它 push2 对港股
+    # 经常 RemoteDisconnected，2 次重试后回 {}，不能让它当主力源。
     total_mv = e.get('total_mv') or q.get('total_mv')
     float_mv = e.get('float_mv')
-    pe = e.get('pe') if e.get('pe') else q.get('pe')
-    pb = e.get('pb')
-    turnover = e.get('turnover')
+    pe = q.get('pe') or e.get('pe')
+    pb = q.get('pb') or e.get('pb')
+    turnover = q.get('turnover') or e.get('turnover')
     if q.get('amount') is None and e.get('amount') is not None:
         q['amount'] = e.get('amount')
-    amp = ((q['high'] - q['low']) / q['prev_close'] * 100
-           if q.get('prev_close') and q.get('high') and q.get('low') else None)
+    amp = q.get('amp') or ((q['high'] - q['low']) / q['prev_close'] * 100
+                           if q.get('prev_close') and q.get('high') and q.get('low') else None)
 
     def pe_level():
         if pe is None:
@@ -104,6 +106,60 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
 
 
 
+def _index_kline_stats(symbol):
+    """从桥的指数 K 线里算均线位置与年高回撤；取不到就返回空字典。
+
+    桥的 /kline?index=1 一直有这能力，早前仓里零调用，所以均线/回撤全是空白。
+    """
+    try:
+        rows = tdx_bridge.kline(symbol, count=250, index=True)
+    except Exception:
+        return {}
+    # tdx_bridge._get 已经把 body['data'] 拆出来，这里拿到的就是 bar 列表。
+    bars = rows.get('bars') if isinstance(rows, dict) else rows
+    if not isinstance(bars, list) or len(bars) < 20:
+        return {}
+    closes = []
+    for bar in bars:
+        try:
+            closes.append(float((bar or {}).get('close')))
+        except Exception:
+            continue
+    if len(closes) < 20:
+        return {}
+    last = closes[-1]
+    out = {'ma20': sum(closes[-20:]) / 20}
+    if len(closes) >= 60:
+        out['ma60'] = sum(closes[-60:]) / 60
+    if len(closes) >= 120:
+        out['ma120'] = sum(closes[-120:]) / 120
+    peak = max(closes)
+    out['high_250'] = peak
+    out['drawdown'] = (last - peak) / peak * 100 if peak else None
+    return out
+
+
+def _index_ma_note(price, stats):
+    """均线位置一句话；至少要有 ma20 才有意义。"""
+    if not stats.get('ma20'):
+        return ''
+    parts = []
+    parts.append('站上 20 日线' if price >= stats['ma20'] else '跌破 20 日线')
+    if stats.get('ma60'):
+        parts.append('站上 60 日线' if price >= stats['ma60'] else '跌破 60 日线')
+    if stats.get('ma120'):
+        parts.append('站上 120 日线' if price >= stats['ma120'] else '跌破 120 日线')
+    gap = (price - stats['ma20']) / stats['ma20'] * 100
+    return f"{'、'.join(parts)}，距 20 日线 {gap:+.2f}%。"
+
+
+def _index_drawdown_note(stats):
+    if not stats.get('high_250') or stats.get('drawdown') is None:
+        return ''
+    return (f"近 250 日最高 {stats['high_250']:.2f} 点，当前较该高点回撤 "
+            f"{abs(stats['drawdown']):.2f}%。")
+
+
 def build_index_diagnosis(symbol, matched, resolve_src):
     """指数诊断：点位/涨跌/振幅/成交额 + 区间位置 + 与大盘的关系。
 
@@ -122,11 +178,17 @@ def build_index_diagnosis(symbol, matched, resolve_src):
     else:
         bridged = bridge_indices()
         if bridged:
-            for item in (bridged.get('items') or []) if isinstance(bridged, dict) else []:
-                if str(item.get('code') or '').endswith(symbol[2:]):
-                    q = item
+            # bridge_indices() 返回 {名称: 行情}，按代码后缀匹配；早先按 'items' 取是死代码。
+            tail = symbol[2:]
+            for row in bridged.values():
+                if str(row.get('code') or '').endswith(tail):
+                    q = row
                     src = '通达信桥'
                     break
+            if not q:
+                q = bridged.get(name)
+                if q:
+                    src = '通达信桥'
         if not q:
             got = sina_indices([symbol])
             if got:
@@ -166,6 +228,7 @@ def build_index_diagnosis(symbol, matched, resolve_src):
         elif amount >= 1e4:
             amount_txt = f'{amount / 1e4:.0f} 万元'
 
+    stats = _index_kline_stats(symbol)
     pct_txt = f'{chg_pct:+.2f}%' if chg_pct is not None else '涨跌幅未知'
     prev_txt = f'较昨收 {prev:.2f} 点' if prev is not None else ''
     part1 = (f'{name}当前 {price:.2f} 点，{prev_txt}{trend} '
@@ -184,6 +247,13 @@ def build_index_diagnosis(symbol, matched, resolve_src):
         else:
             pos = '处于当日波动区间中部，全天多空胶着。'
     part2 = pos or '当日区间数据不足，暂无区间位置判断。'
+    # 区间位置从「只在日内」扩到均线与年高回撤：两者都以桥的日线为基数。
+    ma_note = _index_ma_note(price, stats)
+    if ma_note:
+        part2 += ma_note
+    dd_note = _index_drawdown_note(stats)
+    if dd_note:
+        part2 += dd_note
 
     peers = {}
     if not is_hk and symbol != 'sh000001':
@@ -221,7 +291,8 @@ def build_index_diagnosis(symbol, matched, resolve_src):
         'market_env': {'date': q.get('date') or '', 'style': '', 'note': '',
                        'hot': [], 'cold': [], 'sector_src': ''},
         'asof': f'{stamp} · {src}' if stamp else f'{src} · 时点未知',
-        'kb_sources': ['指数表', src],
+        # 数据源要标全：日内高低来自行情源，均线/回撤来自桥的日线。
+        'kb_sources': ['指数表', src] + (['通达信桥日线'] if stats else []),
     }
 
 

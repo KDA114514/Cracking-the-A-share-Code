@@ -46,12 +46,19 @@ def hk_stock(code):
             date, time = '', ''
         else:
             date, time = snapshot.date().isoformat(), snapshot.time().isoformat()
+        def maybe(i):
+            """缺字段/0 值一律给 None，别让 0 冒充「估值为 0」。"""
+            v = fnum(i)
+            return v if v else None
+
         return {'name': f[1], 'code': c, 'market': 'hk', 'price': price,
                 'prev_close': prev, 'open': fnum(5) or price,
                 'high': fnum(33) or price, 'low': fnum(34) or price,
-                'volume': fnum(6), 'amount': None, 'date': date, 'time': time,
+                'volume': fnum(6), 'amount': maybe(37), 'date': date, 'time': time,
                 'chg': chg, 'chg_pct': chg / prev * 100,
-                'pe': fnum(39) or None, 'total_mv': (fnum(45) * 1e8) or None}
+                # f37 成交额(港元) f58 市净率 f59 换手率(%) f43 振幅(%) f39 市盈率
+                'pe': maybe(39), 'pb': maybe(58), 'turnover': maybe(59),
+                'amp': maybe(43), 'total_mv': (fnum(45) * 1e8) or None}
     except Exception:
         return None
 

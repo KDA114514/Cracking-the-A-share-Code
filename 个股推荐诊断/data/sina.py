@@ -65,8 +65,15 @@ def sina_indices(syms):
             prev = float(f[2]) if f[2] else 0.0
             price = float(f[3])
             chg = price - prev if prev else 0.0
+            def fnum(i):
+                try:
+                    return float(f[i])
+                except Exception:
+                    return None
             out[f[0]] = {
-                'name': f[0], 'price': price, 'chg': chg,
+                'name': f[0], 'price': price, 'prev_close': prev,
+                'open': fnum(1), 'high': fnum(4), 'low': fnum(5),
+                'chg': chg,
                 'chg_pct': (chg / prev * 100) if prev else 0.0,
                 'amount': float(f[9]) if f[9] else 0.0,
                 'date': f[30], 'time': f[31],
