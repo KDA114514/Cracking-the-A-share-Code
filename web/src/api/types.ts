@@ -66,7 +66,8 @@ export type RecommendResponse = { ok: true; pool: JsonValue; msg?: string } | Ap
 export interface Candidate {
   name: string;
   code: string;
-  market: 'a' | 'hk';
+  /** idx 是指数：code 为带前缀符号（sh000001 / sz399001 / HSI），避免与个股 6 位代码混淆 */
+  market: 'a' | 'hk' | 'idx';
   src: string;
   exact: boolean;
 }
@@ -149,6 +150,8 @@ export interface DiagnosisSuccess {
   part1: string[];
   part2: string[];
   part3: string[];
+  /** 指数诊断自带三段标题；个股不返回，前端回落到内置标题 */
+  part_titles?: string[];
   market: Record<string, DiagnosisMarketIndex>;
   market_env: MarketEnvironment;
   asof: string;

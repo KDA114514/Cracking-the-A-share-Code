@@ -9,7 +9,7 @@ import type { DiagnosisPhase } from '../hooks/useDiagnosis';
 
 const SPINNER_TEXT = '诊断中：正在解析名称、抓取实时行情、装配个股档案并生成长文…';
 
-const QUICK_NAMES = ['通富微电', '泛微网络', '国电南瑞', '东方电子', '凯赛生物'];
+const QUICK_NAMES = ['通富微电', '泛微网络', '国电南瑞', '沪深300', '恒生科技'];
 
 const PART_IDS = ['dpart1', 'dpart2', 'dpart3'];
 
@@ -79,6 +79,8 @@ interface DiagnosisResultProps {
 function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: DiagnosisResultProps) {
   const extra: Partial<DiagnosisExtra> = data.extra || {};
   const sources = data.kb_sources || [];
+  // 指数没有个股那套「市场行为/炒作逻辑/交易策略」，后端会带自己的三段标题
+  const titles = data.part_titles && data.part_titles.length === 3 ? data.part_titles : PART_TITLES;
 
   return (
     <>
@@ -99,13 +101,13 @@ function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: Dia
             aria-current={current === id ? 'true' : undefined}
             onClick={() => onJump(id)}
           >
-            {PART_TITLES[index]}
+            {titles[index]}
           </button>
         ))}
       </nav>
-      <PartBlock id="dpart1" title={PART_TITLES[0]} lines={data.part1} open={Boolean(openParts.dpart1)} current={current === 'dpart1'} onToggle={() => onTogglePart('dpart1')} />
-      <PartBlock id="dpart2" title={PART_TITLES[1]} lines={data.part2} open={Boolean(openParts.dpart2)} current={current === 'dpart2'} onToggle={() => onTogglePart('dpart2')} />
-      <PartBlock id="dpart3" title={PART_TITLES[2]} lines={data.part3} open={Boolean(openParts.dpart3)} current={current === 'dpart3'} onToggle={() => onTogglePart('dpart3')} />
+      <PartBlock id="dpart1" title={titles[0]} lines={data.part1} open={Boolean(openParts.dpart1)} current={current === 'dpart1'} onToggle={() => onTogglePart('dpart1')} />
+      <PartBlock id="dpart2" title={titles[1]} lines={data.part2} open={Boolean(openParts.dpart2)} current={current === 'dpart2'} onToggle={() => onTogglePart('dpart2')} />
+      <PartBlock id="dpart3" title={titles[2]} lines={data.part3} open={Boolean(openParts.dpart3)} current={current === 'dpart3'} onToggle={() => onTogglePart('dpart3')} />
       {sources.length ? (
         <div className="card tight">
           <h3>本股档案资料来源</h3>
@@ -121,7 +123,9 @@ function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: Dia
 function CandidateChip({ candidate, onPick }: { candidate: Candidate; onPick: (candidate: Candidate) => void }) {
   return (
     <button type="button" className="cand" onClick={() => onPick(candidate)}>
-      <span className={'mk ' + htmlText(candidate.market)}>{candidate.market === 'hk' ? '港' : 'A'}</span>
+      <span className={'mk ' + htmlText(candidate.market)}>
+        {candidate.market === 'hk' ? '港' : candidate.market === 'idx' ? '指数' : 'A'}
+      </span>
       {htmlText(candidate.name) + ' ' + htmlText(candidate.code)}
     </button>
   );
@@ -202,7 +206,7 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
   return (
     <>
       <div className="card">
-        <h2>个股诊断（支持股票名称或代码）</h2>
+        <h2>个股 / 指数诊断（支持名称或代码）</h2>
         <div className="searchbox">
           <div className="input-wrap">
             <input
@@ -210,7 +214,7 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
               id="diag-input"
               type="text"
               autoComplete="off"
-              placeholder="输入股票名称或代码，如 招商银行 / 00700 / 中芯国际"
+              placeholder="输入股票或指数，如 招商银行 / 00700 / 沪深300"
               value={diag.query}
               onChange={(event) => {
                 setFieldError('');

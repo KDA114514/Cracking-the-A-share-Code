@@ -15,7 +15,7 @@ from core.config import DISCLAIMER
 from data.bridge import bridge_indices
 from data.eastmoney import em_hk_stock, em_quote, em_stock, f10_industry
 from data.sina import sina_indices, sina_stock
-from data.tencent import hk_stock, tencent_stock
+from data.tencent import hk_index, hk_stock, tencent_stock
 from services.knowledge import classify_mv, fmt_yi, load_kb
 from services.market import _sector_hit, build_market_env, sector_rank
 from services.suggest import resolve_code
@@ -104,12 +104,135 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
 
 
 
+def build_index_diagnosis(symbol, matched, resolve_src):
+    """指数诊断：点位/涨跌/振幅/成交额 + 区间位置 + 与大盘的关系。
+
+    指数没有 PE/PB/行业/十大股东，个股那套三部分模板套不上，所以单独出一份。
+    取数优先通达信桥，桥不支持（如北证50）时回落到新浪。
+    """
+    from core import indices as idx_table
+
+    name = idx_table.name_of_symbol(symbol) or matched or symbol
+    is_hk = symbol.upper() in idx_table.HK_INDEX
+    q = None
+    src = ''
+    if is_hk:
+        q = hk_index(symbol)
+        src = '腾讯港股指数'
+    else:
+        bridged = bridge_indices()
+        if bridged:
+            for item in (bridged.get('items') or []) if isinstance(bridged, dict) else []:
+                if str(item.get('code') or '').endswith(symbol[2:]):
+                    q = item
+                    src = '通达信桥'
+                    break
+        if not q:
+            got = sina_indices([symbol])
+            if got:
+                q = got.get(name) or next(iter(got.values()))
+                src = '新浪指数'
+
+    if not q or (q.get('price') or 0) <= 0:
+        extra = ''
+        if symbol.startswith('bj'):
+            extra = '该指数暂无可用的行情数据源（新浪与通达信桥均不提供北证50）。'
+        return {'ok': False,
+                'msg': f'{name}（{symbol}）未取到有效点位。{extra}'.strip()}
+
+    price = q.get('price')
+    chg = q.get('chg')
+    chg_pct = q.get('chg_pct')
+    # 新浪批量接口不返回昨收/高低，用点位和涨跌额反推，保证下面格式化不炸。
+    prev = q.get('prev_close')
+    if not prev and price is not None and chg is not None:
+        prev = price - chg
+    amp = None
+    if prev and q.get('high') and q.get('low'):
+        amp = (q['high'] - q['low']) / prev * 100
+    amount = q.get('amount')
+
+    stamp = ' '.join(filter(None, (q.get('date'), q.get('time'))))
+    trend = '上涨' if (chg or 0) > 0 else ('下跌' if (chg or 0) < 0 else '平盘')
+    strength = ''
+    if chg_pct is not None:
+        a = abs(chg_pct)
+        strength = '小幅' if a < 0.5 else ('明显' if a < 1.5 else '大幅')
+
+    amount_txt = ''
+    if amount:
+        if amount >= 1e8:
+            amount_txt = f'{amount / 1e8:.0f} 亿元'
+        elif amount >= 1e4:
+            amount_txt = f'{amount / 1e4:.0f} 万元'
+
+    pct_txt = f'{chg_pct:+.2f}%' if chg_pct is not None else '涨跌幅未知'
+    prev_txt = f'较昨收 {prev:.2f} 点' if prev is not None else ''
+    part1 = (f'{name}当前 {price:.2f} 点，{prev_txt}{trend} '
+             f'{abs(chg or 0):.2f} 点（{pct_txt}），{strength}波动。'
+             + (f' 当日振幅 {amp:.2f}%，' if amp is not None else ' ')
+             + (f'成交额约 {amount_txt}。' if amount_txt else ''))
+
+    # 区间位置：与当日高低点比
+    pos = ''
+    if q.get('high') and q.get('low') and price and q['high'] > q['low']:
+        ratio = (price - q['low']) / (q['high'] - q['low'])
+        if ratio >= 0.8:
+            pos = '收在当日波动区间的上沿，尾盘偏强。'
+        elif ratio <= 0.2:
+            pos = '收在当日波动区间的下沿，尾盘偏弱。'
+        else:
+            pos = '处于当日波动区间中部，全天多空胶着。'
+    part2 = pos or '当日区间数据不足，暂无区间位置判断。'
+
+    peers = {}
+    if not is_hk and symbol != 'sh000001':
+        peers = sina_indices(['sh000001']) or {}
+    peer_txt = ''
+    if peers:
+        one = peers.get('上证指数') or next(iter(peers.values()), None)
+        if not one and peers:
+            one = next(iter(peers.values()))
+        if one and one.get('chg_pct') is not None and chg_pct is not None:
+            diff = chg_pct - one['chg_pct']
+            if abs(diff) < 0.15:
+                peer_txt = f'与上证指数（{one["chg_pct"]:+.2f}%）基本同步。'
+            elif diff > 0:
+                peer_txt = f'跑赢上证指数（{one["chg_pct"]:+.2f}%）{diff:.2f} 个百分点。'
+            else:
+                peer_txt = f'跑输上证指数（{one["chg_pct"]:+.2f}%）{abs(diff):.2f} 个百分点。'
+    part3 = peer_txt or ''
+
+    return {
+        'ok': True, 'code': symbol, 'name': name, 'market': 'idx',
+        'deep': False, 'kb_mode': '指数',
+        'resolve': resolve_src, 'matched': matched,
+        'quote': {'name': name, 'code': symbol, 'price': price,
+                  'prev_close': prev, 'open': q.get('open'), 'high': q.get('high'),
+                  'low': q.get('low'), 'chg': chg, 'chg_pct': chg_pct,
+                  'amount': amount, 'date': q.get('date'), 'time': q.get('time')},
+        'extra': {'industry': '指数', 'board': '—', 'pe': None, 'pb': None,
+                  'total_mv': None, 'float_mv': None, 'amp': round(amp, 2) if amp else None},
+        # part1/2/3 与个股同构：都是「字符串数组」，前端 PartBlock 按段落渲染。
+        'part1': [p for p in (part1,) if p],
+        'part2': [p for p in (part2,) if p],
+        'part3': [p for p in (part3,) if p],
+        'part_titles': ['① 点位与成交', '② 区间位置', '③ 相对大盘'],
+        'market_env': {'date': q.get('date') or '', 'style': '', 'note': '',
+                       'hot': [], 'cold': [], 'sector_src': ''},
+        'asof': f'{stamp} · {src}' if stamp else f'{src} · 时点未知',
+        'kb_sources': ['指数表', src],
+    }
+
+
 def build_diagnosis(text):
     r = resolve_code(text)
     if not r:
-        return {'ok': False, 'msg': f'未能识别「{text}」。可输入股票名称或 6 位 A 股代码（如 贵州茅台 / 600519），港股代码如 00700。'}
+        return {'ok': False, 'msg': f'未能识别「{text}」。可输入股票名称或 6 位 A 股代码（如 贵州茅台 / 600519），港股代码如 00700，指数名如 沪深300 / 恒生科技。'}
     code, matched, resolve_src, mkt = r
 
+    if mkt == 'idx':
+        return build_index_diagnosis(code, matched, resolve_src)
     if mkt == 'hk':
         return build_hk_diagnosis(code, matched, resolve_src, text)
 
