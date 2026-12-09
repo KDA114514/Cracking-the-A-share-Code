@@ -53,12 +53,14 @@ def fallback_kb(code, name, industry, prof):
         'profit': f"利润空间{prof['profit']}、稳定性{prof['stability']}。",
         'imagination': f"想象力{prof['imagination']}。",
         'rigid': rigid,
-        'anchor': '未获取该公司的客户集中度、大股东与锚定龙头信息，不做推断。',
+        'anchor': '客户集中度、大股东与锚定龙头：免费源暂不可得（已排查东财港股股东报表 '
+                  'RPT_HKF10_*HOLDER* 全部返回 9501），不做推断。',
         'driver': [f"行业层面：{prof['feature']}", '个股层面：需以公司订单/公告/财报验证'],
         'bright': '无法判断（缺少个股级资料）。',
         'elasticity': f"按行业口径：{prof['feature']}。",
         'index_link': f"跟随 {industry} 所属板块 beta。",
-        'capital': '未获取该股资金结构，不做推断。',
+        'capital': '资金参与方式：免费源暂不可得（已排查东财资金流接口 fflow 对港股返回 '
+                   'data:null），不做推断。',
         'peer': '未获取板块内可比公司与锚定龙头，不做推断。',
         'position': '见下方实时行情快照（若未获取则以行情终端为准）。',
         'strategy': '行业口径下的通用基调：右侧信号确认前控制仓位，'

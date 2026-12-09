@@ -188,3 +188,43 @@ def sector_page(po, pz=10):
             rows.append((d['f14'].strip(), float(v)))
     rows.sort(key=lambda x: x[1], reverse=(po == 1))
     return rows
+
+
+_HK_F10_CACHE = {}
+
+
+def em_hk_f10(code):
+    """东财港股 F10 公司资料；取不到返回 {}。
+
+    港股没有本地档案，这块是「一句话本质」唯一能落到真实业务的来源。
+    F10 是慢变数据，进程内按 code 缓存，避免每次诊断都打一次。
+    """
+    c = '0' * max(0, 5 - len((code or '').strip())) + (code or '').strip()
+    if c in _HK_F10_CACHE:
+        return _HK_F10_CACHE[c]
+    try:
+        url = ('https://datacenter.eastmoney.com/securities/api/data/v1/get'
+               '?reportName=RPT_HKF10_INFO_ORGPROFILE&columns=ALL'
+               '&filter=' + urllib.parse.quote(f'(SECUCODE="{c}.HK")'))
+        d = json.loads(http_get(url, {'Referer': 'https://emweb.securities.eastmoney.com/'}))
+        rows = ((d.get('result') or {}).get('data')) or []
+        if not rows:
+            _HK_F10_CACHE[c] = {}
+            return {}
+        r = rows[0]
+        out = {
+            'name': (r.get('SECURITY_NAME_ABBR') or '').strip(),
+            'org_name': (r.get('ORG_NAME') or '').strip(),
+            'industry': (r.get('BELONG_INDUSTRY') or '').strip(),
+            'listing_date': (r.get('LISTING_DATE') or '')[:10],
+            'employees': r.get('EMP_NUM'),
+            'reg_place': (r.get('REG_PLACE') or '').strip(),
+            'web': (r.get('ORG_WEB') or '').strip(),
+            'profile': (r.get('ORG_PROFILE') or '').strip(),
+            'main_business': (r.get('MAIN_BUSINESS') or '').strip(),
+        }
+        _HK_F10_CACHE[c] = out
+        return out
+    except Exception:
+        _HK_F10_CACHE[c] = {}
+        return {}
