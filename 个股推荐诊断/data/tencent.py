@@ -78,3 +78,50 @@ def tencent_stock(code):
                 'turnover': fnum(38), 'amp': fnum(43), 'vol_ratio': fnum(49)}
     except Exception:
         return {}
+
+
+def hk_index(symbol):
+    """港股指数行情（HSI / HSTECH 等字母代码），走腾讯 hk 接口。
+
+    返回结构与 hk_stock 对齐，但没有 PE/PB/市值 —— 指数没有这些字段。
+    """
+    sym = (symbol or '').strip().upper()
+    if not sym:
+        return None
+    try:
+        txt = http_get(f'http://qt.gtimg.cn/q=hk{sym}',
+                       {'Referer': 'https://gu.qq.com/'}, 'gbk')
+        m = re.search(r'="([^"]*)"', txt)
+        if not m:
+            return None
+        f = m.group(1).split('~')
+        if len(f) < 35 or not f[1]:
+            return None
+
+        def fnum(i):
+            try:
+                return float(f[i])
+            except Exception:
+                return 0.0
+
+        price = fnum(3)
+        prev = fnum(4)
+        if not prev or not price:
+            return None
+        chg = price - prev
+        stamp = f[30].strip().replace('/', '-')
+        try:
+            snapshot = datetime.strptime(stamp, '%Y-%m-%d %H:%M:%S')
+        except ValueError:
+            date, time = '', ''
+        else:
+            date, time = snapshot.date().isoformat(), snapshot.time().isoformat()
+        return {'name': f[1], 'code': sym, 'market': 'idx',
+                'price': price, 'prev_close': prev, 'open': fnum(5) or price,
+                'high': fnum(33) or price, 'low': fnum(34) or price,
+                'volume': fnum(6), 'amount': None,
+                'date': date, 'time': time,
+                'chg': chg, 'chg_pct': chg / prev * 100,
+                'pe': None, 'total_mv': None}
+    except Exception:
+        return None

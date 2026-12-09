@@ -7,6 +7,7 @@ A 股是 6 位数字，港股补足 5 位（700 → 00700）。港股名称为�
 import re
 
 from core.codes import cn_only, is_stock_code, valid_code
+from core import indices
 from data.tencent import hk_code
 from data.eastmoney import em_suggest_multi
 from stock_kb import HK_NAME_MAP, NAME_MAP
@@ -56,6 +57,10 @@ def suggest_candidates(text, limit=10):
     # 港股代码直输（1-5 位数字，可带 hk 前缀）
     if re.fullmatch(r'(?i)(?:hk[.\s]*)?\d{1,5}', t):
         add(t, hk_code(re.sub(r'(?i)^hk[.\s]*', '', t)), 'hk', '港股代码', True)
+    # 指数（名称/别名/sh000001 这类带前缀符号）。排在个股之后，
+    # 这样 000001 这类歧义输入仍然先给平安银行，指数作为并列候选。
+    for it in indices.suggest(t):
+        add(it['name'], it['symbol'], 'idx', '指数表', it['name'] == t)
     # 在线联想
     for it in em_suggest_multi(t):
         add(it['name'], it['code'], it['market'], '东方财富在线联想', False)
@@ -65,10 +70,18 @@ def suggest_candidates(text, limit=10):
 
 
 def resolve_code(text):
-    """返回 (code, matched_name, source, market)；market 为 'a' 或 'hk'；无法解析返回 None"""
+    """返回 (code, matched_name, source, market)；market 为 'a' / 'hk' / 'idx'；无法解析返回 None
+
+    指数优先用带前缀的符号（sh000001 / sz399001 / HSI），避免和个股 6 位代码混淆。
+    """
     t = (text or '').strip()
     if not t:
         return None
+    # 指数：带前缀的符号、港股指数字母代码、或明确在指数名称表里的写法
+    idx = indices.resolve_index(t)
+    if idx and (t.upper() in indices.HK_INDEX or re.match(r'(?i)^(sh|sz|bj)\d{6}$', t)):
+        symbol, name = idx
+        return (symbol, name, '指数', 'idx')
     # 港股代码直输：1-5 位数字，可带 hk 前缀（700 / 00700 / hk700）
     m_hk = re.fullmatch(r'(?i)(?:hk[.\s]*)?(\d{1,5})', t)
     if m_hk:
@@ -104,6 +117,11 @@ def resolve_code(text):
             n_cn = cn_only(n)
             if n_cn and key_cn in n_cn:
                 return (c, n, '港股名称库（汉字模糊）', 'hk')
+    # 指数名称兜底：上面只处理了带前缀符号和字母代码，「深证成指」「恒生科技」这类
+    # 纯名称要在这里接。放在个股之后，保证个股优先。
+    if idx:
+        symbol, name = idx
+        return (symbol, name, '指数名称', 'idx')
     # 东方财富在线检索（A 股兜底）
     t_cn = cn_only(t)
     cands = em_suggest_multi(t)
