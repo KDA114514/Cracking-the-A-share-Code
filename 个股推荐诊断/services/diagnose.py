@@ -13,7 +13,7 @@ import tdx_bridge
 from core.codes import valid_code
 from core.config import DISCLAIMER
 from data.bridge import bridge_indices
-from data.eastmoney import em_hk_stock, em_quote, em_stock, f10_industry
+from data.eastmoney import em_hk_f10, em_hk_stock, em_quote, em_stock, f10_industry
 from data.sina import sina_indices, sina_stock
 from data.tencent import hk_index, hk_stock, tencent_stock
 from services.knowledge import classify_mv, fmt_yi, load_kb
@@ -28,6 +28,46 @@ def hk_industry_of(name):
         if any(w in (name or '') for w in words):
             return industry
     return ''
+
+
+def _merge_hk_f10(kb, f10, name):
+    """把东财港股 F10 的事实并进档案，覆盖「未收录」那套空话。
+
+    只替换有真实来源的字段（本质/产业链/标签），拿不到的保持原样 ——
+    宁可留着「未收录」，也不拿行业口径冒充个股资料。
+     """
+    out = dict(kb)
+    profile = f10.get('profile') or ''
+    business = f10.get('main_business') or ''
+    industry = f10.get('industry') or ''
+
+    # 一句话本质：优先公司简介首句，其次主营业务摘要
+    if profile:
+        head = re.split(r'[。.;]', profile, maxsplit=1)[0].strip()
+        out['one_liner'] = (head + '。') if head else profile[:120]
+    elif business:
+        out['one_liner'] = business[:120]
+
+    if business or industry:
+        chain = '行业：' + (industry or '港股')
+        if business:
+            chain += ' · 主营：' + re.split(r'[。]', business, maxsplit=1)[0][:80]
+        out['chain'] = chain
+
+    facts = []
+    if f10.get('listing_date'):
+        facts.append('上市 ' + f10['listing_date'])
+    if f10.get('employees'):
+        facts.append('员工 %s 人' % f10['employees'])
+    if f10.get('reg_place'):
+        facts.append('注册地 ' + f10['reg_place'])
+    if facts:
+        out['tag'] = ' / '.join(facts)
+
+    src = list(out.get('sources') or [])
+    src.insert(0, '东方财富港股 F10：公司资料 / 主营构成（%s）' % name)
+    out['sources'] = src
+    return out
 
 
 def build_hk_diagnosis(code, matched, resolve_src, text):
@@ -74,7 +114,15 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
             'pe_level': pe_level(), 'mv_class': classify_mv(total_mv),
             'turnover': turnover, 'amp': amp}
 
+    # 港股没有本地档案库，F10 是「一句话本质」唯一能落到真实业务上的来源。
+    # 取不到就保持原来的「未收录」措辞，不编。
+    f10 = em_hk_f10(code)
+    if f10:
+        industry = f10.get('industry') or industry
+
     kb, deep, mode = load_kb(code, name, industry, meta)
+    if f10 and not deep:
+        kb = _merge_hk_f10(kb, f10, name)
 
     market = bridge_indices() or sina_indices(
         ['sh000001', 'sz399001', 'sz399006',
