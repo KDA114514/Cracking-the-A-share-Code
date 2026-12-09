@@ -8,6 +8,7 @@ import re
 
 from core.codes import cn_only, is_stock_code, valid_code
 from core import indices
+from core.pinyin_index import PY_INDEX
 from data.tencent import hk_code
 from data.eastmoney import em_suggest_multi
 from stock_kb import HK_NAME_MAP, NAME_MAP
@@ -61,6 +62,25 @@ def suggest_candidates(text, limit=10):
     # 这样 000001 这类歧义输入仍然先给平安银行，指数作为并列候选。
     for it in indices.suggest(t):
         add(it['name'], it['symbol'], 'idx', '指数表', it['name'] == t)
+    # 拼音：全拼与首字母。东财上游只认首字母（maotai 返回 0 条），
+    # 全拼这条路只能本地补，所以放在在线联想之前吃本地覆盖。
+    key = t.lower()
+    if key.isascii() and key.isalpha() and len(key) >= 2:
+        py_hits = []
+        for market, code, name, full_py, ini in PY_INDEX:
+            if key == ini or key == full_py:
+                py_hits.append((0, market, code, name))
+            elif full_py.startswith(key) or ini.startswith(key):
+                py_hits.append((1, market, code, name))
+            elif len(key) >= 4 and full_py.endswith(key):
+                # 「maotai」是「guizhoumaotai」的后缀：用户常省略地名前缀
+                py_hits.append((2, market, code, name))
+            elif len(key) >= 4 and key in full_py:
+                py_hits.append((3, market, code, name))
+        # 精确匹配 > 前缀 > 后缀 > 包含；同档内名字短的优先
+        py_hits.sort(key=lambda x: (x[0], len(x[3])))
+        for _, market, code, name in py_hits[:8]:
+            add(name, code, market, '拼音索引', True)
     # 在线联想
     for it in em_suggest_multi(t):
         add(it['name'], it['code'], it['market'], '东方财富在线联想', False)
@@ -122,6 +142,19 @@ def resolve_code(text):
     if idx:
         symbol, name = idx
         return (symbol, name, '指数名称', 'idx')
+    # 拼音直输：maotai / guizhoumaotai / gzmt 都能落到具体标的。
+    # 只认全拼或首字母「完全相等」，不做前缀，避免半截拼音命中一堆票。
+    key = t.lower()
+    if key.isascii() and key.isalpha() and len(key) >= 2:
+        exact_py = [(m, c, n) for m, c, n, full_py, ini in PY_INDEX if key == full_py or key == ini]
+        if not exact_py and len(key) >= 4:
+            # 允许省略地名前缀（maotai -> guizhoumaotai）或只打公司名前半（wanhua -> wanhuahuaxue）。
+            # 两种都只在唯一命中时才认，避免半截拼音乱指。
+            exact_py = [(m, c, n) for m, c, n, full_py, _ini in PY_INDEX
+                        if full_py.endswith(key) or full_py.startswith(key)]
+        if len(exact_py) == 1:
+            market, code, name = exact_py[0]
+            return (code, name, '拼音', market)
     # 东方财富在线检索（A 股兜底）
     t_cn = cn_only(t)
     cands = em_suggest_multi(t)

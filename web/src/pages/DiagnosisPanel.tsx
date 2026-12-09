@@ -6,6 +6,7 @@ import RefreshFab from '../components/RefreshFab';
 import useActiveSection from '../hooks/useActiveSection';
 import useDiagnosis from '../hooks/useDiagnosis';
 import type { DiagnosisPhase } from '../hooks/useDiagnosis';
+import useSearchHistory from '../hooks/useSearchHistory';
 
 const SPINNER_TEXT = '诊断中：正在解析名称、抓取实时行情、装配个股档案并生成长文…';
 
@@ -120,12 +121,26 @@ function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: Dia
   );
 }
 
-function CandidateChip({ candidate, onPick }: { candidate: Candidate; onPick: (candidate: Candidate) => void }) {
+const MARKET_LABEL: Record<string, string> = { a: 'A股', hk: '港股', idx: '指数' };
+const MARKET_SHORT: Record<string, string> = { a: 'A', hk: '港', idx: '指数' };
+
+function MarketTag({ market }: { market: string }) {
+  return <span className={'mk ' + htmlText(market)}>{MARKET_SHORT[market] || 'A'}</span>;
+}
+
+function CandidateChip({ candidate, active, onPick }: {
+  candidate: Candidate; active: boolean; onPick: (candidate: Candidate) => void;
+}) {
   return (
-    <button type="button" className="cand" onClick={() => onPick(candidate)}>
-      <span className={'mk ' + htmlText(candidate.market)}>
-        {candidate.market === 'hk' ? '港' : candidate.market === 'idx' ? '指数' : 'A'}
-      </span>
+    <button
+      type="button"
+      className={active ? 'cand active' : 'cand'}
+      // mousedown 而不是 click：避免输入框先 blur 导致列表在点击生效前就被关掉
+      onMouseDown={(event) => { event.preventDefault(); onPick(candidate); }}
+      role="option"
+      aria-selected={active}
+    >
+      <MarketTag market={candidate.market} />
       {htmlText(candidate.name) + ' ' + htmlText(candidate.code)}
     </button>
   );
@@ -133,10 +148,17 @@ function CandidateChip({ candidate, onPick }: { candidate: Candidate; onPick: (c
 
 export default function DiagnosisPanel({ active }: { active?: boolean }) {
   const diag = useDiagnosis();
+  const history = useSearchHistory();
   const [openParts, setOpenParts] = useState<Record<string, boolean>>({});
   const [fieldError, setFieldError] = useState('');
   const [lastQuery, setLastQuery] = useState('');
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [cursor, setCursor] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const pendingRef = useRef<{ name: string; code: string; market: 'a' | 'hk' | 'idx' } | null>(null);
+  // 键盘光标走的是「打平后的候选序列」，与分组渲染顺序一致
+  const flat: Candidate[] = diag.candidates;
   const phase: DiagnosisPhase = diag.phase;
   const ready = phase === 'ready' && Boolean(diag.result);
   const current = useActiveSection(PART_IDS, Boolean(active) && ready);
@@ -146,6 +168,21 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
       inputRef.current?.focus();
     }
   }, [fieldError]);
+
+  // 诊断成功才记历史：pendingRef 由点选候选时写入，失败的分支不会走到这里
+  useEffect(() => {
+    if (phase !== 'ready' || !diag.result) {
+      return;
+    }
+    const pending = pendingRef.current;
+    if (!pending) {
+      return;
+    }
+    pendingRef.current = null;
+    history.push(pending);
+    // history.push 是稳定的 useCallback，不进依赖以免每次渲染重跑
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, diag.result]);
 
   const togglePart = useCallback((id: string) => {
     setOpenParts((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -185,6 +222,8 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
     setFieldError('');
     setOpenParts(OPEN_FIRST_PART);
     setLastQuery(candidate.code);
+    // 历史只在诊断成功后写入（见下方 effect），失败的查询不留痕
+    pendingRef.current = { name: candidate.name, code: candidate.code, market: candidate.market };
     diag.diagnose(candidate.code);
   }, [diag]);
 
@@ -208,20 +247,55 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
       <div className="card">
         <h2>个股 / 指数诊断（支持名称或代码）</h2>
         <div className="searchbox">
-          <div className="input-wrap">
+          <div className="input-wrap" ref={wrapRef}>
             <input
               ref={inputRef}
               id="diag-input"
               type="text"
               autoComplete="off"
+              role="combobox"
+              aria-expanded={panelOpen}
+              aria-autocomplete="list"
+              aria-controls="suggest-box"
+              aria-activedescendant={flat.length && panelOpen ? `cand-${cursor}` : undefined}
               placeholder="输入股票或指数，如 招商银行 / 00700 / 沪深300"
               value={diag.query}
+              onFocus={() => { setPanelOpen(true); setCursor(0); }}
+              onBlur={() => window.setTimeout(() => setPanelOpen(false), 120)}
               onChange={(event) => {
                 setFieldError('');
+                setCursor(0);
+                setPanelOpen(true);
                 diag.changeQuery(event.target.value);
               }}
               onKeyDown={(event) => {
+                if (event.key === 'ArrowDown') {
+                  if (!flat.length) return;
+                  event.preventDefault();
+                  setPanelOpen(true);
+                  setCursor((i) => (i + 1) % flat.length);
+                  return;
+                }
+                if (event.key === 'ArrowUp') {
+                  if (!flat.length) return;
+                  event.preventDefault();
+                  setPanelOpen(true);
+                  setCursor((i) => (i - 1 + flat.length) % flat.length);
+                  return;
+                }
+                if (event.key === 'Escape') {
+                  setPanelOpen(false);
+                  return;
+                }
                 if (event.key === 'Enter') {
+                  // 有高亮候选就把它的名字填进去再诊断，而不是拿半截输入去查
+                  if (panelOpen && flat[cursor]) {
+                    event.preventDefault();
+                    pickCandidate(flat[cursor]);
+                    setPanelOpen(false);
+                    return;
+                  }
+                  setPanelOpen(false);
                   runDiagnosis();
                 }
               }}
@@ -229,17 +303,84 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
             {diag.query ? (
               <button type="button" className="clear" aria-label="清除输入" onClick={clearQuery}>×</button>
             ) : null}
+            {panelOpen ? (
+              <div className="suggest" id="suggest-box" role="listbox" aria-label="候选">
+                {/* 聚焦且没输入：最近搜索历史 */}
+                {!diag.query.trim() && history.items.length ? (
+                  <>
+                    <div className="suggest-group">
+                      <span>最近搜索</span>
+                      <button type="button" className="suggest-clear" onMouseDown={(e) => { e.preventDefault(); history.clear(); }}>
+                        清空
+                      </button>
+                    </div>
+                    {history.items.map((item) => (
+                      <button
+                        key={'h' + item.market + item.code}
+                        type="button"
+                        className="cand history"
+                        onMouseDown={(event) => {
+                          event.preventDefault();
+                          diag.fill(item.name);
+                          setLastQuery(item.code);
+                          setFieldError('');
+                          setOpenParts(OPEN_FIRST_PART);
+                          diag.diagnose(item.code);
+                          setPanelOpen(false);
+                        }}
+                      >
+                        <MarketTag market={item.market} />
+                        {htmlText(item.name) + ' ' + htmlText(item.code)}
+                        <span
+                          className="hist-del"
+                          role="button"
+                          aria-label={'删除 ' + item.name}
+                          onMouseDown={(event) => { event.stopPropagation(); event.preventDefault(); history.remove(item); }}
+                        >×</span>
+                      </button>
+                    ))}
+                  </>
+                ) : null}
+
+                {/* 有输入：按市场分组的联想候选 */}
+                {diag.query.trim() ? (
+                  diag.candidates.length ? (
+                    Object.entries(
+                      diag.candidates.reduce<Record<string, Candidate[]>>((acc, item) => {
+                        (acc[item.market] = acc[item.market] || []).push(item);
+                        return acc;
+                      }, {}),
+                    ).map(([market, list]) => (
+                      <div key={market}>
+                        <div className="suggest-group">{MARKET_LABEL[market] || market}</div>
+                        {list.map((candidate) => {
+                          const index = flat.findIndex((f) => f.market === candidate.market && f.code === candidate.code);
+                          return (
+                            <span key={candidate.market + candidate.code} id={`cand-${index}`}>
+                              <CandidateChip
+                                candidate={candidate}
+                                active={index === cursor}
+                                onPick={(picked) => { pickCandidate(picked); setPanelOpen(false); }}
+                              />
+                            </span>
+                          );
+                        })}
+                      </div>
+                    ))
+                  ) : (
+                    <div className="suggest-empty">没有匹配的股票或指数，试试代码或全名。</div>
+                  )
+                ) : null}
+
+                {!diag.query.trim() && !history.items.length ? (
+                  <div className="suggest-empty">输名称、代码或拼音首字母，如 贵州茅台 / 600519 / gzmt</div>
+                ) : null}
+              </div>
+            ) : null}
           </div>
-          <button type="button" disabled={phase === 'loading'} onClick={() => runDiagnosis()}>诊断</button>
+          <button type="button" disabled={phase === 'loading'} onClick={() => { setPanelOpen(false); runDiagnosis(); }}>诊断</button>
         </div>
         {fieldError ? <p className="field-error" role="alert">{fieldError}</p> : null}
-        {diag.candidates.length ? (
-          <div className="suggest" id="suggest-box">
-            {diag.candidates.map((candidate) => (
-              <CandidateChip key={candidate.market + candidate.code} candidate={candidate} onPick={pickCandidate} />
-            ))}
-          </div>
-        ) : null}
         <div className="quick">
           快捷：
           {QUICK_NAMES.map((name) => (
