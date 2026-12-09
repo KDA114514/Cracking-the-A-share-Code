@@ -22,7 +22,12 @@ def bridge_indices():
         nm = (r or {}).get('name') or ''
         if not nm:
             continue
-        out[nm] = {'name': nm, 'price': r.get('price'),
+        # 桥给了开/高/低/昨收/量，这里全部搬上去：区间位置和振幅都靠它们算。
+        out[nm] = {'name': nm, 'code': r.get('code') or '',
+                   'price': r.get('price'), 'prev_close': r.get('prev_close'),
+                   'open': r.get('open'), 'high': r.get('high'), 'low': r.get('low'),
+                   'volume': r.get('volume'),
                    'chg': r.get('chg'), 'chg_pct': r.get('chg_pct') or 0.0,
-                   'amount': r.get('amount'), 'date': r.get('date') or ''}
+                   'amount': r.get('amount'), 'date': r.get('date') or '',
+                   'time': r.get('time') or ''}
     return out or None
