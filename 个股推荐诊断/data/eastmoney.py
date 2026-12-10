@@ -97,11 +97,23 @@ def em_stock(code, tries=3):
     return {}
 
 
+# push2 熔断：整域名不可用时，重试只会把 1.3 秒拖成 2.5 秒。
+# 首次失败后进入冷却期，期间直接返回 {}，不再发请求。
+_HK_STOCK_COOLDOWN = {'until': 0.0}
+_COOLDOWN_SEC = 300
+
+
 def em_hk_stock(code, tries=3):
     """东财港股估值/行业快照；push2 不可用时返回 {}，由调用方回退名称库行业。
 
     港股 secid 前缀是 116，与 A 股的 0/1 不同。
+
+    2026-12-10 实测：push2 整域名对港股与 A 股一律 `RemoteDisconnected`，
+    单次调用固定浪费 1.3s（两次重试）却必然返回空。这种「整站不可用」不是
+    重试能救的，所以加熔断：失败一次后 5 分钟内直接跳过，把耗时还给诊断本身。
     """
+    if time.time() < _HK_STOCK_COOLDOWN['until']:
+        return {}
     for attempt in range(tries):
         try:
             c = '0' * max(0, 5 - len((code or '').strip())) + (code or '').strip()
@@ -126,14 +138,21 @@ def em_hk_stock(code, tries=3):
                 except Exception:
                     return None
 
+            _HK_STOCK_COOLDOWN['until'] = 0.0  # 通了就解除熔断
             return {'total_mv': f1(data.get('f116')), 'float_mv': f1(data.get('f117')),
                     'industry': data.get('f127') or '', 'board': data.get('f128') or '',
                     'name': data.get('f58') or '', 'pe': x2(data.get('f162')),
                     'pb': x2(data.get('f167')), 'turnover': x2(data.get('f168')),
                     'amount': f1(data.get('f48'))}
-        except Exception:
-            # 指数退避：0.4s → 0.8s，别在同一根坏连接上死磕
+        except Exception as e:
+            # `RemoteDisconnected` 说明对端根本不接这个连接（整站/整域名拒服务），
+            # 退避重试只是把 1.3s 拖成 3.1s。这种错误直接熔断，不再重试。
+            if 'RemoteDisconnected' in type(e).__name__ or 'RemoteDisconnected' in str(e):
+                _HK_STOCK_COOLDOWN['until'] = time.time() + _COOLDOWN_SEC
+                return {}
             time.sleep(0.4 * (2 ** attempt))
+    # 重试用尽仍无数据 → 也进冷却，避免下一次再做同样的无用功
+    _HK_STOCK_COOLDOWN['until'] = time.time() + _COOLDOWN_SEC
     return {}
 
 def em_quote(code, tries=2):

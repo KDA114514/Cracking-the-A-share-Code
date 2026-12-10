@@ -135,6 +135,10 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
     kb, deep, mode = load_kb(code, name, industry, meta)
     if f10 and not deep:
         kb = _merge_hk_f10(kb, f10, name)
+        # 档案里已经有真实公司资料（简介/主营/上市日期/员工数），
+        # 但这套内容来自 F10 而不是本地 STOCK_KB，所以单开一个 mode 让前端
+        # 别再说「暂无个股级资料」——那句话只有纯行业推演时才成立。
+        deep, mode = True, 'f10'
 
     market = bridge_indices() or sina_indices(
         ['sh000001', 'sz399001', 'sz399006',

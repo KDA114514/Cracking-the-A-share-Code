@@ -151,7 +151,7 @@ export interface DiagnosisSuccess {
   code: string;
   name: string;
   deep: boolean;
-  kb_mode: 'local' | 'dynamic' | 'fallback';
+  kb_mode: 'local' | 'dynamic' | 'fallback' | 'f10';
   resolve: string;
   matched: string;
   quote: StockQuote | null;
