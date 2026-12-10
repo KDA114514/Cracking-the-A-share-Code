@@ -84,7 +84,13 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
     if not q or (q.get('price') or 0) <= 0:
         return {'ok': False, 'msg': f'{code} 未查到有效港股行情（腾讯与新浪均无返回）。'}
 
-    e = em_hk_stock(code)
+    # 东财 push2 对港股经常 RemoteDisconnected，带退避重试一次要 3 秒还常常落空。
+    # 腾讯已经有 PE/PB/换手率/振幅/成交额时就不该再等它——只有真缺字段才补。
+    need_em = bool(
+        q.get('pe') is None or q.get('pb') is None or q.get('turnover') is None
+        or q.get('total_mv') is None or q.get('amount') is None
+    )
+    e = em_hk_stock(code) if need_em else {}
     name = q.get('name') or e.get('name') or matched or code
     name = re.sub(r'[（(](?:已迁移|已切换|已退市|退市|已转板)[）)]$', '', name).strip() or name
 
@@ -121,6 +127,7 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
 
     # 港股没有本地档案库，F10 是「一句话本质」唯一能落到真实业务上的来源。
     # 取不到就保持原来的「未收录」措辞，不编。
+    # `e` 空了说明东财 push2 这轮不通；它的行业/板块也一起没了，用 F10 的行业补。
     f10 = em_hk_f10(code)
     if f10:
         industry = f10.get('industry') or industry

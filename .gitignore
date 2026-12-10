@@ -45,6 +45,10 @@ stock_diagnose/android/build/
 tdxserver/data/
 tdxserver/tdxserver.exe
 
+# 运行期估值/F10 缓存（个股档案 cache/*.json 是入库的，别一起忽略）
+个股推荐诊断/cache/index-valuation/
+个股推荐诊断/cache/hk-f10/
+
 # —— Tauri 生成物 ——
 web/src-tauri/gen/
 web/src-tauri/target/

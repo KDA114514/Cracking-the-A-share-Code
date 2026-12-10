@@ -10,14 +10,45 @@
 """
 import datetime
 import json
+import os
 
+from core.config import BASE
 from core.net import http_get
 
 _BASE = ('https://www.csindex.com.cn/csindex-home/perf/index-perf'
          '?indexCode=%s&startDate=%s&endDate=%s')
 
-# 进程内缓存：{code: (日期, 结果)}。估值是日频数据，同一天不必重复拉。
+# 估值是日频数据：当天算过就别再拉。落盘而不只是放内存，否则服务一重启
+# 每个指数诊断就要重新等一次 5 年数据（首次实测约 1 秒）。
+_CACHE_DIR = os.path.join(BASE, 'cache', 'index-valuation')
 _CACHE = {}
+
+
+def _cache_read(code, today):
+    """先看进程内，再看磁盘；只认当天写的那份。"""
+    hit = _CACHE.get(code)
+    if hit and hit[0] == today:
+        return hit[1]
+    try:
+        with open(os.path.join(_CACHE_DIR, code + '.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        if d.get('date') == today:
+            out = d.get('value') or {}
+            _CACHE[code] = (today, out)
+            return out
+    except Exception:
+        pass
+    return None
+
+
+def _cache_write(code, today, value):
+    _CACHE[code] = (today, value)
+    try:
+        os.makedirs(_CACHE_DIR, exist_ok=True)
+        with open(os.path.join(_CACHE_DIR, code + '.json'), 'w', encoding='utf-8') as f:
+            json.dump({'date': today, 'value': value}, f, ensure_ascii=False)
+    except Exception:
+        pass
 
 
 def _years_ago(years):
@@ -43,39 +74,44 @@ def index_valuation(code, years=5):
     if len(c) != 6 or not c.isdigit():
         return {}
     today = datetime.date.today().strftime('%Y%m%d')
-    cached = _CACHE.get(c)
-    if cached and cached[0] == today:
-        return cached[1]
+    cached = _cache_read(c, today)
+    if cached is not None:
+        return cached
 
     start, end = _years_ago(years)
     try:
+        # 超时收紧到 6 秒：这是诊断请求里的同步调用，不能让它拖住整页。
+        # 超时就返回 {}，前端显示「暂无」，比卡住好。
         raw = http_get(_BASE % (c, start, end),
-                       {'Referer': 'https://www.csindex.com.cn/'}, 'utf-8')
+                       {'Referer': 'https://www.csindex.com.cn/'}, 'utf-8', timeout=6)
         rows = (json.loads(raw).get('data')) or []
     except Exception:
         return {}
     if not rows:
-        _CACHE[c] = (today, {})
+        _cache_write(c, today, {})
         return {}
 
-    pegs = []
-    last_date = ''
+    # 指数刚发布初期 peg 是空的（北证50 前几十个交易日全为 null），
+    # 那些日子没有估值，不能算进分位——否则分母被撑大、分位被压低。
+    pegs = []      # [(日期, 值)]，按接口原始顺序（升序）
     for row in rows:
         try:
             v = float(row.get('peg'))
         except (TypeError, ValueError):
             continue
-        if v > 0:  # 亏损期 peg 可能为 0 或负，不参与分位
-            pegs.append(v)
-            last_date = str(row.get('tradeDate') or last_date)
+        if v > 0:  # 亏损期 peg 可能为 0 或负，同样不参与分位
+            pegs.append((str(row.get('tradeDate') or ''), v))
     if not pegs:
-        _CACHE[c] = (today, {})
+        _cache_write(c, today, {})
         return {}
 
-    current = pegs[-1]
-    quantile = sum(1 for p in pegs if p <= current) / len(pegs)
+    # 分位必须配「最新估值」，不能拿末尾某个旧值冒充今天。
+    # 接口末行 peg 缺失时，明确降级：把时点标为最后有值那天，前端照实显示。
+    last_date, current = pegs[-1]
+    values = [v for _, v in pegs]
+    quantile = sum(1 for p in values if p <= current) / len(values)
     out = {'pe': round(current, 2), 'pe_quantile': round(quantile, 4),
-           'samples': len(pegs), 'date': last_date,
+           'samples': len(values), 'date': last_date,
            'window_years': years, 'source': '中证指数官网'}
-    _CACHE[c] = (today, out)
+    _cache_write(c, today, out)
     return out
