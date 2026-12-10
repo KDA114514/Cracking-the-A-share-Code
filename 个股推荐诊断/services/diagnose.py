@@ -16,6 +16,7 @@ from data.bridge import bridge_indices
 from data.csindex import index_valuation
 from data.eastmoney import em_hk_f10, em_hk_stock, em_quote, em_stock, f10_industry
 from data.sina import sina_indices, sina_stock
+from data.sina_hk import hk_stock_sina
 from data.tencent import hk_index, hk_stock, tencent_stock
 from services.knowledge import classify_mv, fmt_yi, load_kb
 from services.market import _sector_hit, build_market_env, sector_rank
@@ -76,9 +77,12 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
 
     港股没有 STOCK_KB 档案，load_kb 会走动态画像分支，其余三部分复用同一套。
     """
+    # 腾讯为主；它整条不通时回退新浪，别让港股诊断单点挂掉。
     q = hk_stock(code)
     if not q or (q.get('price') or 0) <= 0:
-        return {'ok': False, 'msg': f'{code} 未查到有效港股行情。'}
+        q = hk_stock_sina(code)
+    if not q or (q.get('price') or 0) <= 0:
+        return {'ok': False, 'msg': f'{code} 未查到有效港股行情（腾讯与新浪均无返回）。'}
 
     e = em_hk_stock(code)
     name = q.get('name') or e.get('name') or matched or code
@@ -149,7 +153,8 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
         'market': market,
         'market_env': {'date': env_date, 'style': env_style, 'note': market_note,
                        'hot': hot, 'cold': cold, 'sector_src': sec_src},
-        'asof': f'{stamp} · 腾讯港股行情' if stamp else '腾讯港股行情 · 时点未知',
+        'asof': (f'{stamp} · {q.get("source") or "腾讯港股行情"}'
+                 if stamp else f'{q.get("source") or "腾讯港股行情"} · 时点未知'),
         'kb_sources': kb.get('sources', []),
     }
 
