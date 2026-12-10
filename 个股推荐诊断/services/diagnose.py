@@ -13,6 +13,7 @@ import tdx_bridge
 from core.codes import valid_code
 from core.config import DISCLAIMER
 from data.bridge import bridge_indices
+from data.csindex import index_valuation
 from data.eastmoney import em_hk_f10, em_hk_stock, em_quote, em_stock, f10_industry
 from data.sina import sina_indices, sina_stock
 from data.tencent import hk_index, hk_stock, tencent_stock
@@ -277,6 +278,8 @@ def build_index_diagnosis(symbol, matched, resolve_src):
             amount_txt = f'{amount / 1e4:.0f} 万元'
 
     stats = _index_kline_stats(symbol)
+    # 估值只对 A 股中证系指数有意义；港股指数与深证系列取不到，返回 {}。
+    val = {} if is_hk else index_valuation(symbol[2:] if len(symbol) > 6 else symbol)
     pct_txt = f'{chg_pct:+.2f}%' if chg_pct is not None else '涨跌幅未知'
     prev_txt = f'较昨收 {prev:.2f} 点' if prev is not None else ''
     part1 = (f'{name}当前 {price:.2f} 点，{prev_txt}{trend} '
@@ -321,6 +324,33 @@ def build_index_diagnosis(symbol, matched, resolve_src):
                 peer_txt = f'跑输上证指数（{one["chg_pct"]:+.2f}%）{abs(diff):.2f} 个百分点。'
     part3 = peer_txt or ''
 
+    # 估值分位：数据来自中证官网的滚动 PE，5 年样本算分位。
+    val_lines = []
+    if val:
+        q_pct = val['pe_quantile'] * 100
+        if q_pct >= 80:
+            zone = '处于历史高位'
+        elif q_pct >= 60:
+            zone = '处于历史偏高位'
+        elif q_pct >= 40:
+            zone = '处于历史中位'
+        elif q_pct >= 20:
+            zone = '处于历史偏低位'
+        else:
+            zone = '处于历史低位'
+        val_lines.append(
+            f'滚动市盈率 {val["pe"]:.2f}，处于近 {val["window_years"]} 年 {q_pct:.1f}% 分位，'
+            f'{zone}（样本 {val["samples"]} 个交易日，数据时点 {val["date"]}）。')
+        if q_pct < 20:
+            val_lines.append('估值在历史低位区间，向下空间相对有限，但低估值本身不构成买入理由，需配合趋势信号。')
+        elif q_pct >= 80:
+            val_lines.append('估值处于历史高位，注意均值回归压力，不宜在此位置重仓追高。')
+    else:
+        if is_hk:
+            val_lines.append('港股指数暂无免费估值源，本段不提供 PE 分位。')
+        else:
+            val_lines.append('该指数不在中证官网收录范围内（如深证系列），暂无免费 PE 分位数据。')
+
     return {
         'ok': True, 'code': symbol, 'name': name, 'market': 'idx',
         'deep': False, 'kb_mode': '指数',
@@ -329,18 +359,26 @@ def build_index_diagnosis(symbol, matched, resolve_src):
                   'prev_close': prev, 'open': q.get('open'), 'high': q.get('high'),
                   'low': q.get('low'), 'chg': chg, 'chg_pct': chg_pct,
                   'amount': amount, 'date': q.get('date'), 'time': q.get('time')},
-        'extra': {'industry': '指数', 'board': '—', 'pe': None, 'pb': None,
-                  'total_mv': None, 'float_mv': None, 'amp': round(amp, 2) if amp else None},
+        # pe 不再写死 None：中证系指数有真实滚动 PE，取不到才留空（前端显示 —）。
+        'extra': {'industry': '指数', 'board': '—',
+                  'pe': val.get('pe'), 'pb': None,
+                  'pe_quantile': val.get('pe_quantile'),
+                  'pe_window_years': val.get('window_years') if val else None,
+                  'total_mv': None, 'float_mv': None,
+                  'amp': round(amp, 2) if amp else None},
         # part1/2/3 与个股同构：都是「字符串数组」，前端 PartBlock 按段落渲染。
         'part1': [p for p in (part1,) if p],
         'part2': [p for p in (part2,) if p],
-        'part3': [p for p in (part3,) if p],
-        'part_titles': ['① 点位与成交', '② 区间位置', '③ 相对大盘'],
+        'part3': val_lines,
+        'part4': [p for p in (part3,) if p],
+        'part_titles': ['① 点位与成交', '② 区间位置', '③ 估值分位', '④ 相对大盘'],
         'market_env': {'date': q.get('date') or '', 'style': '', 'note': '',
                        'hot': [], 'cold': [], 'sector_src': ''},
         'asof': f'{stamp} · {src}' if stamp else f'{src} · 时点未知',
         # 数据源要标全：日内高低来自行情源，均线/回撤来自桥的日线。
-        'kb_sources': ['指数表', src] + (['通达信桥日线'] if stats else []),
+        'kb_sources': (['指数表', src]
+                       + (['通达信桥日线'] if stats else [])
+                       + (['中证指数官网（PE 与分位）'] if val else [])),
     }
 
 

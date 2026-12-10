@@ -111,6 +111,9 @@ export interface DiagnosisExtra {
   turnover: number | null;
   amp: number | null;
   mv_class: string;
+  /** 指数专用：滚动市盈率与 5 年分位（0~1），个股不返回 */
+  pe_quantile?: number | null;
+  pe_window_years?: number | null;
 }
 
 export interface MarketIndex {
@@ -150,7 +153,9 @@ export interface DiagnosisSuccess {
   part1: string[];
   part2: string[];
   part3: string[];
-  /** 指数诊断自带三段标题；个股不返回，前端回落到内置标题 */
+  /** 指数有四段（③ 估值分位 ④ 相对大盘），个股只有三段 */
+  part4?: string[];
+  /** 段标题由后端给：个股三段，指数四段；前端按长度渲染，别写死 */
   part_titles?: string[];
   market: Record<string, DiagnosisMarketIndex>;
   market_env: MarketEnvironment;

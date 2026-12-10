@@ -53,9 +53,17 @@ function ExtraLine({ extra }: { extra: Partial<DiagnosisExtra> }) {
     <div className="kvline">
       <span className="k">行业</span> {htmlText(extra.industry || '—')} &nbsp;|&nbsp;{' '}
       <span className="k">板块</span> {htmlText(extra.board || '—')} &nbsp;|&nbsp;{' '}
-      <span className="k">总市值</span> {htmlText(extra.total_mv || '—')}（{htmlText(extra.mv_class || '—')}）{' '}
-      &nbsp;|&nbsp; <span className="k">PE</span> {htmlText(extra.pe == null ? '—' : extra.pe)}（
-      {htmlText(extra.pe_level || '—')}） &nbsp;|&nbsp; <span className="k">PB</span>{' '}
+      {extra.total_mv ? (
+        <>
+          <span className="k">总市值</span> {htmlText(extra.total_mv)}（{htmlText(extra.mv_class || '—')}）{' '}
+          &nbsp;|&nbsp;{' '}
+        </>
+      ) : null}
+      <span className="k">PE</span> {htmlText(extra.pe == null ? '—' : extra.pe)}
+      {extra.pe_quantile != null
+        ? `（近 ${extra.pe_window_years || 5} 年 ${(extra.pe_quantile * 100).toFixed(1)}% 分位）`
+        : extra.pe_level ? `（${htmlText(extra.pe_level)}）` : ''}
+      {' '}&nbsp;|&nbsp; <span className="k">PB</span>{' '}
       {htmlText(extra.pb == null ? '—' : extra.pb)} &nbsp;|&nbsp; <span className="k">换手率</span>{' '}
       {htmlText(extra.turnover == null ? '—' : extra.turnover + '%')}
     </div>
@@ -80,8 +88,11 @@ interface DiagnosisResultProps {
 function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: DiagnosisResultProps) {
   const extra: Partial<DiagnosisExtra> = data.extra || {};
   const sources = data.kb_sources || [];
-  // 指数没有个股那套「市场行为/炒作逻辑/交易策略」，后端会带自己的三段标题
-  const titles = data.part_titles && data.part_titles.length === 3 ? data.part_titles : PART_TITLES;
+  // 段数由后端决定：个股三段，指数四段（多点位时是估值分位那段）。
+  const titles = data.part_titles && data.part_titles.length ? data.part_titles : PART_TITLES;
+  const lines = [data.part1, data.part2, data.part3, data.part4 || []];
+  const blocks = titles.map((_, i) => ({ id: `dpart${i + 1}`, lines: lines[i] || [] }))
+    .filter((b) => b.lines.length > 0);
 
   return (
     <>
@@ -94,21 +105,29 @@ function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: Dia
         </div>
       </div>
       <nav className="secnav" aria-label="诊断目录">
-        {PART_IDS.map((id, index) => (
+        {blocks.map((block, index) => (
           <button
-            key={id}
+            key={block.id}
             type="button"
-            className={current === id ? 'on' : undefined}
-            aria-current={current === id ? 'true' : undefined}
-            onClick={() => onJump(id)}
+            className={current === block.id ? 'on' : undefined}
+            aria-current={current === block.id ? 'true' : undefined}
+            onClick={() => onJump(block.id)}
           >
             {titles[index]}
           </button>
         ))}
       </nav>
-      <PartBlock id="dpart1" title={titles[0]} lines={data.part1} open={Boolean(openParts.dpart1)} current={current === 'dpart1'} onToggle={() => onTogglePart('dpart1')} />
-      <PartBlock id="dpart2" title={titles[1]} lines={data.part2} open={Boolean(openParts.dpart2)} current={current === 'dpart2'} onToggle={() => onTogglePart('dpart2')} />
-      <PartBlock id="dpart3" title={titles[2]} lines={data.part3} open={Boolean(openParts.dpart3)} current={current === 'dpart3'} onToggle={() => onTogglePart('dpart3')} />
+      {blocks.map((block, index) => (
+        <PartBlock
+          key={block.id}
+          id={block.id}
+          title={titles[index]}
+          lines={block.lines}
+          open={Boolean(openParts[block.id])}
+          current={current === block.id}
+          onToggle={() => onTogglePart(block.id)}
+        />
+      ))}
       {sources.length ? (
         <div className="card tight">
           <h3>本股档案资料来源</h3>
@@ -161,7 +180,11 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
   const flat: Candidate[] = diag.candidates;
   const phase: DiagnosisPhase = diag.phase;
   const ready = phase === 'ready' && Boolean(diag.result);
-  const current = useActiveSection(PART_IDS, Boolean(active) && ready);
+  // 指数是四段（含估值分位），个股三段；按后端返回的段数生成 id，别写死。
+  const sectionIds = (diag.result?.part_titles?.length
+    ? diag.result.part_titles.map((_, i) => `dpart${i + 1}`)
+    : PART_IDS);
+  const current = useActiveSection(sectionIds, Boolean(active) && ready);
 
   useEffect(() => {
     if (fieldError) {
@@ -399,15 +422,32 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
       </div>
       <div className="card">
         <h2>诊断输出说明</h2>
-        <div className="lead">
-          诊断不是行情字段罗列，而是先给这只票「打标签」，再按<b>产业链位置 → 利润空间与想象力 → 客户/股东绑定 → 股价驱动链条 → 逻辑明牌度 → 弹性对比 → 指数关联与资金参与方式 → 板块内位置 → 估值与位置 → 核心风险</b>展开，
-          最后把前面两部分的结论推演成不同走势下的交易策略。档案库已收录的个股走本地深度档案；未收录的个股会自动联网抓取东财 F10 的真实主营构成、财务、十大股东、核心题材，生成个股级画像，而非行业泛推。
-        </div>
-        <ul className="explain">
-          <li><b>① 市场行为影响</b>：参考当日《收盘报告》与《政策舆情雷达》，拆出主线虹吸、政策语境、风险偏好三条路径。</li>
-          <li><b>② 自身炒作逻辑</b>：个股级深度画像，含一句话本质、客户绑定、锚定龙头、股性与资金参与方式。</li>
-          <li><b>③ 短线交易策略</b>：判断当前交易位置，分三种情景给条件 + 动作 + 分仓 + 止盈止损 + 失效条件。</li>
-        </ul>
+        {diag.result?.part_titles?.length === 4 ? (
+          <>
+            <div className="lead">
+              指数没有个股的 PE/PB、行业与股东结构，走的是一套独立口径：<b>点位与成交 → 区间位置（日内/均线/回撤）→ 估值分位 → 相对大盘</b>。
+              均线与年高回撤取自通达信桥的日线，估值分位来自中证指数官网的滚动市盈率；不在中证体系内的指数（深证系列、港股指数）会明确说明暂无免费源，而不是留空。
+            </div>
+            <ul className="explain">
+              <li><b>① 点位与成交</b>：现价、昨收、涨跌、振幅与成交额，附数据时点与来源。</li>
+              <li><b>② 区间位置</b>：日内高低区间，加上 20/60/120 日均线位置与近 250 日高点回撤。</li>
+              <li><b>③ 估值分位</b>：滚动 PE 在近 5 年样本中的分位，判断当前估值处在历史哪一档。</li>
+              <li><b>④ 相对大盘</b>：与上证指数的涨跌幅差，看这只指数今天是跑赢还是跑输。</li>
+            </ul>
+          </>
+        ) : (
+          <>
+            <div className="lead">
+              诊断不是行情字段罗列，而是先给这只票「打标签」，再按<b>产业链位置 → 利润空间与想象力 → 客户/股东绑定 → 股价驱动链条 → 逻辑明牌度 → 弹性对比 → 指数关联与资金参与方式 → 板块内位置 → 估值与位置 → 核心风险</b>展开，
+              最后把前面两部分的结论推演成不同走势下的交易策略。档案库已收录的个股走本地深度档案；未收录的个股会自动联网抓取东财 F10 的真实主营构成、财务、十大股东、核心题材，生成个股级画像，而非行业泛推。
+            </div>
+            <ul className="explain">
+              <li><b>① 市场行为影响</b>：参考当日《收盘报告》与《政策舆情雷达》，拆出主线虹吸、政策语境、风险偏好三条路径。</li>
+              <li><b>② 自身炒作逻辑</b>：个股级深度画像，含一句话本质、客户绑定、锚定龙头、股性与资金参与方式。</li>
+              <li><b>③ 短线交易策略</b>：判断当前交易位置，分三种情景给条件 + 动作 + 分仓 + 止盈止损 + 失效条件。</li>
+            </ul>
+          </>
+        )}
       </div>
       <RefreshFab onClick={rerun} disabled={phase === 'loading' || !lastQuery} />
     </>
