@@ -181,11 +181,22 @@ def _index_kline_stats(symbol):
     if not isinstance(bars, list) or len(bars) < 20:
         return {}
     closes = []
+    amounts = []
     for bar in bars:
         try:
             closes.append(float((bar or {}).get('close')))
         except Exception:
+            closes.append(None)
             continue
+        # 成交额与收盘价一一对应；缺值补 None，别让后面的下标错位
+        try:
+            a = float((bar or {}).get('amount'))
+            amounts.append(a if a > 0 else None)
+        except Exception:
+            amounts.append(None)
+    # 后面算均线需要连续收盘价，缺值的地方直接放弃（宁可没有，也不算错）
+    if any(c is None for c in closes):
+        closes = [c for c in closes if c is not None]
     if len(closes) < 20:
         return {}
     last = closes[-1]
@@ -197,7 +208,45 @@ def _index_kline_stats(symbol):
     peak = max(closes)
     out['high_250'] = peak
     out['drawdown'] = (last - peak) / peak * 100 if peak else None
+
+    # 成交额趋势：5 日均 vs 20 日均。只看能凑齐 20 天连续值的窗口，
+    # 缺值的日子整段跳过——用「有值的平均」当「20 日均」是自欺。
+    amt = [a for a in amounts if a is not None]
+    if len(amt) >= 20:
+        a5 = sum(amt[-5:]) / 5
+        a20 = sum(amt[-20:]) / 20
+        out['amount_ma5'] = a5
+        out['amount_ma20'] = a20
+        # 比值 >1 表示近 5 日比 20 日基线活跃；用百分比表达更直观
+        out['amount_ratio'] = (a5 / a20) if a20 else None
     return out
+
+
+def _index_amount_trend_note(stats):
+    """成交额趋势：5 日均 vs 20 日均，一句话说清是放量还是缩量。"""
+    a5 = stats.get('amount_ma5')
+    a20 = stats.get('amount_ma20')
+    ratio = stats.get('amount_ratio')
+    if not (a5 and a20 and ratio):
+        return ''
+    chg = (ratio - 1) * 100
+    if ratio >= 1.3:
+        zone = '明显放量'
+        tail = '资金关注度抬升，但放量下跌时更该警惕。'
+    elif ratio >= 1.08:
+        zone = '温和放量'
+        tail = '交投比过去一个月活跃。'
+    elif ratio <= 0.7:
+        zone = '明显缩量'
+        tail = '观望情绪重，缩量突破的可靠性偏低。'
+    elif ratio <= 0.92:
+        zone = '小幅缩量'
+        tail = '交投偏清淡。'
+    else:
+        zone = '量能基本持平'
+        tail = ''
+    return (f'近 5 日成交额均值 {a5 / 1e8:.0f} 亿元，20 日均值 {a20 / 1e8:.0f} 亿元，'
+            f'比值 {ratio:.2f}（{chg:+.0f}%），{zone}。' + tail)
 
 
 def _index_ma_note(price, stats):
@@ -301,6 +350,10 @@ def build_index_diagnosis(symbol, matched, resolve_src):
              f'{abs(chg or 0):.2f} 点（{pct_txt}），{strength}波动。'
              + (f' 当日振幅 {amp:.2f}%，' if amp is not None else ' ')
              + (f'成交额约 {amount_txt}。' if amount_txt else ''))
+    # ⑤ 成交额趋势（#49 诉求 4）：5 日均 vs 20 日均，补在①里一起说量能
+    amt_note = _index_amount_trend_note(stats)
+    if amt_note:
+        part1 += amt_note
 
     # 区间位置：与当日高低点比
     pos = ''

@@ -16,7 +16,7 @@ ROOT = os.path.dirname(BASE)  # E:\AA_Daily_A_Shares（报告输出根目录）
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-APP_VERSION = '1.3.78'
+APP_VERSION = '1.3.79'
 STARTED_AT = time.time()
 
 UA = {'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
