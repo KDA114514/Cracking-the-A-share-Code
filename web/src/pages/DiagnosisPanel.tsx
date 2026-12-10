@@ -84,6 +84,9 @@ function modeText(data: DiagnosisSuccess): string {
   if (data.kb_mode === 'dynamic') {
     return '个股级画像（联网动态抓取）';
   }
+  if (data.kb_mode === 'f10') {
+    return '个股级资料（东财港股 F10）';
+  }
   return data.deep ? '个股级深度档案（本地知识库）' : '行业口径推演（暂无个股级资料）';
 }
 
