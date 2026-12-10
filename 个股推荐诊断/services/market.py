@@ -2,6 +2,7 @@
 """市场环境：指数时点判断、风格、板块温度、领涨领跌命中。"""
 import datetime
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from data.eastmoney import sector_page
 from data.sina import sina_sector_rank
@@ -77,16 +78,22 @@ def sector_rank(tries=2):
     东财单页最多 100 条，因此领涨取降序页、领跌取升序页，避免「跌幅榜」取到
     涨幅榜尾部（仍是上涨板块）的错误。
     """
-    for i in range(tries):
-        try:
-            hot = sector_page(1, 10)[:5]
-            cold = sector_page(0, 10)[:5]
-            if hot:
-                return hot, cold, '东方财富行业板块'
-        except Exception:
-            pass
-        if i < tries - 1:
-            time.sleep(0.3)
+    # 涨跌两页互不依赖，用线程池并发，别把两次网络往返叠起来。
+    # 东财这个接口经常整站 RemoteDisconnected：一次拿不到就直接走新浪兜底，
+    # 不再 sleep 0.3s 重试第二次——实测那样稳定多花 300ms 且仍然失败。
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for i in range(tries):
+            try:
+                f_hot = pool.submit(sector_page, 1, 10)
+                f_cold = pool.submit(sector_page, 0, 10)
+                hot = (f_hot.result() or [])[:5]
+                cold = (f_cold.result() or [])[:5]
+                if hot:
+                    return hot, cold, '东方财富行业板块'
+            except Exception:
+                pass
+            # 东财连不上就别再重试了，fallback 比空等快
+            break
     try:
         hot, cold = sina_sector_rank()
         if hot or cold:
