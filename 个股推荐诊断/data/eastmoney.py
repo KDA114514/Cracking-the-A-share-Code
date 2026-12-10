@@ -3,12 +3,14 @@
 
 所有函数失败都返回空值（[] / {} / None），不向上抛异常。
 """
-import re
+import datetime as _dt
 import json
+import os
+import re
 import time
 import urllib.parse
 
-from core.config import UA
+from core.config import BASE, UA
 from core.codes import is_stock_code, market_of, secid_of
 from core.net import http_get
 
@@ -92,12 +94,24 @@ def em_stock(code, tries=3):
     return {}
 
 
-def em_hk_stock(code, tries=2):
+# push2 熔断：整域名不可用时，重试只会把 1.3 秒拖成 2.5 秒。
+# 首次失败后进入冷却期，期间直接返回 {}，不再发请求。
+_HK_STOCK_COOLDOWN = {'until': 0.0}
+_COOLDOWN_SEC = 300
+
+
+def em_hk_stock(code, tries=3):
     """东财港股估值/行业快照；push2 不可用时返回 {}，由调用方回退名称库行业。
 
     港股 secid 前缀是 116，与 A 股的 0/1 不同。
+
+    2026-12-10 实测：push2 整域名对港股与 A 股一律 `RemoteDisconnected`，
+    单次调用固定浪费 1.3s（两次重试）却必然返回空。这种「整站不可用」不是
+    重试能救的，所以加熔断：失败一次后 5 分钟内直接跳过，把耗时还给诊断本身。
     """
-    for _ in range(tries):
+    if time.time() < _HK_STOCK_COOLDOWN['until']:
+        return {}
+    for attempt in range(tries):
         try:
             c = '0' * max(0, 5 - len((code or '').strip())) + (code or '').strip()
             d = json.loads(http_get(
@@ -105,6 +119,7 @@ def em_hk_stock(code, tries=2):
                 f'&fields=f43,f57,f58,f116,f117,f127,f128,f162,f167,f168,f48'))
             data = d.get('data') or {}
             if not data:
+                # 连上了但没数据（该股不存在/停牌），不是整站故障，不退避
                 continue
 
             def x2(v):
@@ -119,14 +134,23 @@ def em_hk_stock(code, tries=2):
                 except Exception:
                     return None
 
+            _HK_STOCK_COOLDOWN['until'] = 0.0  # 通了就解除熔断
             return {'total_mv': f1(data.get('f116')), 'float_mv': f1(data.get('f117')),
                     'industry': data.get('f127') or '', 'board': data.get('f128') or '',
                     'name': data.get('f58') or '', 'pe': x2(data.get('f162')),
                     'pb': x2(data.get('f167')), 'turnover': x2(data.get('f168')),
                     'amount': f1(data.get('f48'))}
-        except Exception:
-            time.sleep(0.5)
+        except Exception as e:
+            # `RemoteDisconnected` 说明对端根本不接这个连接（整站/整域名拒服务），
+            # 退避重试只是把 1.3s 拖成 3.1s。这种错误直接熔断，不再重试。
+            if 'RemoteDisconnected' in type(e).__name__ or 'RemoteDisconnected' in str(e):
+                _HK_STOCK_COOLDOWN['until'] = time.time() + _COOLDOWN_SEC
+                return {}
+            time.sleep(0.4 * (2 ** attempt))
+    # 重试用尽仍无数据 → 也进冷却，避免下一次再做同样的无用功
+    _HK_STOCK_COOLDOWN['until'] = time.time() + _COOLDOWN_SEC
     return {}
+
 
 def em_quote(code, tries=2):
     """东财个股行情（A股/科创板/北交所，UTF-8 JSON）。新浪缺价时兜底。"""
@@ -191,17 +215,47 @@ def sector_page(po, pz=10):
 
 
 _HK_F10_CACHE = {}
+_HK_F10_DIR = os.path.join(BASE, 'cache', 'hk-f10')
+
+
+def _hk_f10_read(code, today):
+    """F10 是慢变数据，当天取到过就别再打；失败也记一天，别每次诊断都重试。"""
+    hit = _HK_F10_CACHE.get(code)
+    if hit and hit[0] == today:
+        return True, hit[1]
+    try:
+        with open(os.path.join(_HK_F10_DIR, code + '.json'), encoding='utf-8') as f:
+            d = json.load(f)
+        if d.get('date') == today:
+            out = d.get('value') or {}
+            _HK_F10_CACHE[code] = (today, out)
+            return True, out
+    except Exception:
+        pass
+    return False, None
+
+
+def _hk_f10_write(code, today, value):
+    _HK_F10_CACHE[code] = (today, value)
+    try:
+        os.makedirs(_HK_F10_DIR, exist_ok=True)
+        with open(os.path.join(_HK_F10_DIR, code + '.json'), 'w', encoding='utf-8') as f:
+            json.dump({'date': today, 'value': value}, f, ensure_ascii=False)
+    except Exception:
+        pass
 
 
 def em_hk_f10(code):
     """东财港股 F10 公司资料；取不到返回 {}。
 
     港股没有本地档案，这块是「一句话本质」唯一能落到真实业务的来源。
-    F10 是慢变数据，进程内按 code 缓存，避免每次诊断都打一次。
+    F10 是慢变数据：当天结果（含空结果）落 cache/hk-f10/，重启后不必重拉。
     """
     c = '0' * max(0, 5 - len((code or '').strip())) + (code or '').strip()
-    if c in _HK_F10_CACHE:
-        return _HK_F10_CACHE[c]
+    today = _dt.date.today().isoformat()
+    hit, cached = _hk_f10_read(c, today)
+    if hit:
+        return cached
     try:
         url = ('https://datacenter.eastmoney.com/securities/api/data/v1/get'
                '?reportName=RPT_HKF10_INFO_ORGPROFILE&columns=ALL'
@@ -209,7 +263,7 @@ def em_hk_f10(code):
         d = json.loads(http_get(url, {'Referer': 'https://emweb.securities.eastmoney.com/'}))
         rows = ((d.get('result') or {}).get('data')) or []
         if not rows:
-            _HK_F10_CACHE[c] = {}
+            _hk_f10_write(c, today, {})
             return {}
         r = rows[0]
         out = {
@@ -223,8 +277,7 @@ def em_hk_f10(code):
             'profile': (r.get('ORG_PROFILE') or '').strip(),
             'main_business': (r.get('MAIN_BUSINESS') or '').strip(),
         }
-        _HK_F10_CACHE[c] = out
+        _hk_f10_write(c, today, out)
         return out
     except Exception:
-        _HK_F10_CACHE[c] = {}
         return {}
