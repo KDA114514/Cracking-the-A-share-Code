@@ -52,3 +52,6 @@ tdxserver/tdxserver.exe
 # —— Tauri 生成物 ——
 web/src-tauri/gen/
 web/src-tauri/target/
+
+# 中证股息率按日滚存（indicator.xls 只给 21 行滚动窗口）
+个股推荐诊断/cache/index-div/

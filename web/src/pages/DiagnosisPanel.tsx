@@ -66,6 +66,16 @@ function ExtraLine({ extra }: { extra: Partial<DiagnosisExtra> }) {
       {' '}&nbsp;|&nbsp; <span className="k">PB</span>{' '}
       {htmlText(extra.pb == null ? '—' : extra.pb)} &nbsp;|&nbsp; <span className="k">换手率</span>{' '}
       {htmlText(extra.turnover == null ? '—' : extra.turnover + '%')}
+      {/* 股息率只有中证系指数有；个股与港股指数不渲染这一格，不留一个空 — */}
+      {extra.div != null ? (
+        <>
+          {' '}&nbsp;|&nbsp; <span className="k">股息率</span>{' '}
+          {htmlText(extra.div + '%')}
+          {extra.div_quantile != null
+            ? `（${(extra.div_quantile * 100).toFixed(1)}% 分位）`
+            : ''}
+        </>
+      ) : null}
     </div>
   );
 }

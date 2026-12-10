@@ -121,6 +121,10 @@ def resolve_code(text):
     key = re.sub(r'[\s\*（(].*$', '', t).strip()
     if t in NAME_MAP and is_stock_code(NAME_MAP[t]):
         return (NAME_MAP[t], t, '本地名称库', 'a')
+    # 港股**精确**命中要排在 A 股**模糊**之前：「京东」是「京东方A」的子串，
+    # 若先跑 A 股子串匹配，港股「京东」(09618) 会被 000725 抢走。
+    if t in HK_NAME_MAP:
+        return (HK_NAME_MAP[t], t, '港股名称库', 'hk')
     key_cn = cn_only(key)
     if key_cn and len(key_cn) >= 2:
         for n, c in NAME_MAP.items():
@@ -129,9 +133,6 @@ def resolve_code(text):
             n_cn = cn_only(n)
             if n_cn and key_cn in n_cn:
                 return (c, n, '本地名称库（汉字模糊）', 'a')
-    # 港股名称库（精确 + 汉字模糊）
-    if t in HK_NAME_MAP:
-        return (HK_NAME_MAP[t], t, '港股名称库', 'hk')
     if key_cn and len(key_cn) >= 2:
         for n, c in HK_NAME_MAP.items():
             n_cn = cn_only(n)

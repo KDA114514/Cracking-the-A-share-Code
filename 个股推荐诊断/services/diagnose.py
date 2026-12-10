@@ -13,7 +13,7 @@ import tdx_bridge
 from core.codes import valid_code
 from core.config import DISCLAIMER
 from data.bridge import bridge_indices
-from data.csindex import index_valuation
+from data.csindex import index_dividend, index_valuation
 from data.eastmoney import em_hk_f10, em_hk_stock, em_quote, em_stock, f10_industry
 from data.sina import sina_indices, sina_stock
 from data.sina_hk import hk_stock_sina
@@ -291,7 +291,10 @@ def build_index_diagnosis(symbol, matched, resolve_src):
 
     stats = _index_kline_stats(symbol)
     # 估值只对 A 股中证系指数有意义；港股指数与深证系列取不到，返回 {}。
-    val = {} if is_hk else index_valuation(symbol[2:] if len(symbol) > 6 else symbol)
+    idx_code = symbol[2:] if len(symbol) > 6 else symbol
+    val = {} if is_hk else index_valuation(idx_code)
+    # 股息率与 PE 同源（中证官网），但它是滚动 21 行窗口，分位要逐日滚存才够。
+    div = {} if is_hk else index_dividend(idx_code)
     pct_txt = f'{chg_pct:+.2f}%' if chg_pct is not None else '涨跌幅未知'
     prev_txt = f'较昨收 {prev:.2f} 点' if prev is not None else ''
     part1 = (f'{name}当前 {price:.2f} 点，{prev_txt}{trend} '
@@ -363,6 +366,19 @@ def build_index_diagnosis(symbol, matched, resolve_src):
         else:
             val_lines.append('该指数不在中证官网收录范围内（如深证系列），暂无免费 PE 分位数据。')
 
+    # 股息率：中证 indicator.xls 给当前值，分位要按日滚存够一年样本才给。
+    if div:
+        if div.get('div_quantile') is not None:
+            dq = div['div_quantile'] * 100
+            val_lines.append(
+                f'股息率 {div["div"]:.2f}%，处于近 {div["samples"]} 个交易日 {dq:.1f}% 分位'
+                f'（数据时点 {div["date"]}）。')
+        else:
+            val_lines.append(
+                f'股息率 {div["div"]:.2f}%（数据时点 {div["date"]}）。'
+                f'中证该接口只给最近约 21 个交易日，已在本地按日滚存 {div["samples"]} 天；'
+                f'样本满 250 个交易日才给分位，还差 {div["need_days"]} 天。')
+
     return {
         'ok': True, 'code': symbol, 'name': name, 'market': 'idx',
         'deep': False, 'kb_mode': '指数',
@@ -376,6 +392,8 @@ def build_index_diagnosis(symbol, matched, resolve_src):
                   'pe': val.get('pe'), 'pb': None,
                   'pe_quantile': val.get('pe_quantile'),
                   'pe_window_years': val.get('window_years') if val else None,
+                  'div': div.get('div'), 'div_quantile': div.get('div_quantile'),
+                  'div_date': div.get('date'), 'div_samples': div.get('samples'),
                   'total_mv': None, 'float_mv': None,
                   'amp': round(amp, 2) if amp else None},
         # part1/2/3 与个股同构：都是「字符串数组」，前端 PartBlock 按段落渲染。

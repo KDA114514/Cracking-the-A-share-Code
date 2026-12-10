@@ -114,6 +114,12 @@ export interface DiagnosisExtra {
   /** 指数专用：滚动市盈率与 5 年分位（0~1），个股不返回 */
   pe_quantile?: number | null;
   pe_window_years?: number | null;
+  /** 指数专用：股息率(%)。中证 indicator.xls 只给约 21 个交易日滚动窗口，
+   *  分位要本地按日滚存满 250 天才给，不够时 div_quantile 为 null。 */
+  div?: number | null;
+  div_quantile?: number | null;
+  div_date?: string | null;
+  div_samples?: number | null;
 }
 
 export interface MarketIndex {
