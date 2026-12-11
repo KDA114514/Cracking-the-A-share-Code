@@ -81,6 +81,11 @@ function ExtraLine({ extra }: { extra: Partial<DiagnosisExtra> }) {
 }
 
 function modeText(data: DiagnosisSuccess): string {
+  // 指数没有「个股级资料」这个概念，落到下面那句会把指数说成「暂无个股级资料」，
+  // 语义不对。指数走的是点位/估值/相对大盘那套，单列一条。
+  if (data.kb_mode === '指数') {
+    return '指数口径（点位/估值/相对大盘）';
+  }
   if (data.kb_mode === 'dynamic') {
     return '个股级画像（联网动态抓取）';
   }

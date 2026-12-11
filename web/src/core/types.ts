@@ -119,7 +119,7 @@ export interface DiagnosisSuccess {
   code: string
   name: string
   deep: boolean
-  kb_mode: 'local' | 'dynamic' | 'fallback' | 'f10'
+  kb_mode: 'local' | 'dynamic' | 'fallback' | 'f10' | '指数'
   resolve: ResolveSource | string
   matched: string
   quote: Quote | null
