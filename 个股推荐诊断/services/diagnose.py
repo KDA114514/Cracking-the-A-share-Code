@@ -198,27 +198,44 @@ def _index_kline_stats(symbol):
             amounts.append(a if a > 0 else None)
         except Exception:
             amounts.append(None)
-    # 后面算均线需要连续收盘价，缺值的地方直接放弃（宁可没有，也不算错）
-    if any(c is None for c in closes):
-        closes = [c for c in closes if c is not None]
-    if len(closes) < 20:
+    # 均线只能算「末尾连续有效」的那一段。
+    # 过滤掉中间的 None 再取最后 20 个，等于把缺值那天前后的日子拼起来，
+    # 名义 20 日均实际跨了更长的时间窗 —— 那不是 20 日均，只是看起来像。
+    def _tail(values, n):
+        """末尾连续非 None 的 n 项（升序返回）；不足 n 项返回 None。"""
+        picked = []
+        for v in reversed(values):
+            if v is None:
+                break
+            picked.append(v)
+            if len(picked) == n:
+                return picked[::-1]
+        return None
+
+    t20 = _tail(closes, 20)
+    if not t20:  # 最近 20 个交易日里有一天没收盘价，就不给均线
         return {}
-    last = closes[-1]
-    out = {'ma20': sum(closes[-20:]) / 20}
-    if len(closes) >= 60:
-        out['ma60'] = sum(closes[-60:]) / 60
-    if len(closes) >= 120:
-        out['ma120'] = sum(closes[-120:]) / 120
-    peak = max(closes)
+    last = t20[-1]
+    out = {'ma20': sum(t20) / 20}
+    t60 = _tail(closes, 60)
+    if t60:
+        out['ma60'] = sum(t60) / 60
+    t120 = _tail(closes, 120)
+    if t120:
+        out['ma120'] = sum(t120) / 120
+
+    # 250 日高点与回撤也只用末尾连续段，避免拿跨窗的极值当「近 250 日最高」。
+    t250 = _tail(closes, 250) or t120 or t60 or t20
+    peak = max(t250)
     out['high_250'] = peak
     out['drawdown'] = (last - peak) / peak * 100 if peak else None
 
-    # 成交额趋势：5 日均 vs 20 日均。只看能凑齐 20 天连续值的窗口，
-    # 缺值的日子整段跳过——用「有值的平均」当「20 日均」是自欺。
-    amt = [a for a in amounts if a is not None]
-    if len(amt) >= 20:
-        a5 = sum(amt[-5:]) / 5
-        a20 = sum(amt[-20:]) / 20
+    # 成交额趋势同理：5 日均与 20 日均都要来自同一段"末尾连续有值"的数据。
+    # 过滤后再取最后 N 个会把缺值两侧拼在一起，算出来的不是 5/20 日均。
+    t20a = _tail(amounts, 20)
+    if t20a:
+        a5 = sum(t20a[-5:]) / 5
+        a20 = sum(t20a) / 20
         out['amount_ma5'] = a5
         out['amount_ma20'] = a20
         # 比值 >1 表示近 5 日比 20 日基线活跃；用百分比表达更直观
