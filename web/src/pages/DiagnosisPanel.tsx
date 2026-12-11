@@ -12,8 +12,6 @@ const SPINNER_TEXT = '诊断中：正在解析名称、抓取实时行情、装�
 
 const QUICK_NAMES = ['通富微电', '泛微网络', '国电南瑞', '沪深300', '恒生科技'];
 
-const PART_IDS = ['dpart1', 'dpart2', 'dpart3'];
-
 // 新结果默认展开第一块：三块全关时用户只看得到三行标题，而 ① 已被标成 current。
 const OPEN_FIRST_PART = { dpart1: true };
 
@@ -98,19 +96,19 @@ function modeText(data: DiagnosisSuccess): string {
 interface DiagnosisResultProps {
   data: DiagnosisSuccess;
   openParts: Record<string, boolean>;
-  current: string;
+  enabled: boolean;
   onTogglePart: (id: string) => void;
-  onJump: (id: string) => void;
+  onOpenPart: (id: string) => void;
 }
 
-function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: DiagnosisResultProps) {
+function DiagnosisResult({ data, openParts, enabled, onTogglePart, onOpenPart }: DiagnosisResultProps) {
   const extra: Partial<DiagnosisExtra> = data.extra || {};
   const sources = data.kb_sources || [];
-  // 段数由后端决定：个股三段，指数四段（多点位时是估值分位那段）。
-  const titles = data.part_titles && data.part_titles.length ? data.part_titles : PART_TITLES;
-  const lines = [data.part1, data.part2, data.part3, data.part4 || []];
-  const blocks = titles.map((_, i) => ({ id: `dpart${i + 1}`, lines: lines[i] || [] }))
-    .filter((b) => b.lines.length > 0);
+  const titles = data.part_titles?.length ? data.part_titles : PART_TITLES;
+  const lines = [data.part1, data.part2, data.part3, data.part4];
+  const blocks = titles.map((title, i) => ({ id: `dpart${i + 1}`, title, lines: lines[i] ?? [] }))
+    .filter((block) => block.lines.length > 0);
+  const { current, jump } = useActiveSection(blocks.map((block) => block.id), enabled);
 
   return (
     <>
@@ -123,23 +121,26 @@ function DiagnosisResult({ data, openParts, current, onTogglePart, onJump }: Dia
         </div>
       </div>
       <nav className="secnav" aria-label="诊断目录">
-        {blocks.map((block, index) => (
+        {blocks.map((block) => (
           <button
             key={block.id}
             type="button"
             className={current === block.id ? 'on' : undefined}
             aria-current={current === block.id ? 'true' : undefined}
-            onClick={() => onJump(block.id)}
+            onClick={() => {
+              onOpenPart(block.id);
+              jump(block.id);
+            }}
           >
-            {titles[index]}
+            {block.title}
           </button>
         ))}
       </nav>
-      {blocks.map((block, index) => (
+      {blocks.map((block) => (
         <PartBlock
           key={block.id}
           id={block.id}
-          title={titles[index]}
+          title={block.title}
           lines={block.lines}
           open={Boolean(openParts[block.id])}
           current={current === block.id}
@@ -198,11 +199,6 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
   const flat: Candidate[] = diag.candidates;
   const phase: DiagnosisPhase = diag.phase;
   const ready = phase === 'ready' && Boolean(diag.result);
-  // 指数是四段（含估值分位），个股三段；按后端返回的段数生成 id，别写死。
-  const sectionIds = (diag.result?.part_titles?.length
-    ? diag.result.part_titles.map((_, i) => `dpart${i + 1}`)
-    : PART_IDS);
-  const current = useActiveSection(sectionIds, Boolean(active) && ready);
 
   useEffect(() => {
     if (fieldError) {
@@ -229,14 +225,8 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
     setOpenParts((prev) => ({ ...prev, [id]: !prev[id] }));
   }, []);
 
-  const jumpTo = useCallback((id: string) => {
+  const openPart = useCallback((id: string) => {
     setOpenParts((prev) => ({ ...prev, [id]: true }));
-    requestAnimationFrame(() => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    });
   }, []);
 
   const runDiagnosis = useCallback((explicit?: string) => {
@@ -434,23 +424,30 @@ export default function DiagnosisPanel({ active }: { active?: boolean }) {
         <div className={phase === 'loading' && diag.result ? 'result busy' : 'result'} id="diag-result">
           {phase === 'failed' ? <p className="muted">{diag.failure}</p> : null}
           {diag.result ? (
-            <DiagnosisResult data={diag.result} openParts={openParts} current={current} onTogglePart={togglePart} onJump={jumpTo} />
+            <DiagnosisResult
+              data={diag.result}
+              openParts={openParts}
+              enabled={Boolean(active) && ready}
+              onTogglePart={togglePart}
+              onOpenPart={openPart}
+            />
           ) : null}
         </div>
       </div>
       <div className="card">
         <h2>诊断输出说明</h2>
-        {diag.result?.part_titles?.length === 4 ? (
+        {diag.result?.kb_mode === '指数' ? (
           <>
             <div className="lead">
-              指数没有个股的 PE/PB、行业与股东结构，走的是一套独立口径：<b>点位与成交 → 区间位置（日内/均线/回撤）→ 估值分位 → 相对大盘</b>。
-              均线与年高回撤取自通达信桥的日线，估值分位来自中证指数官网的滚动市盈率；不在中证体系内的指数（深证系列、港股指数）会明确说明暂无免费源，而不是留空。
+              指数诊断结合当日行情、通达信桥日线和中证指数估值。各项指标按实际可用的数据展示。
             </div>
             <ul className="explain">
-              <li><b>① 点位与成交</b>：现价、昨收、涨跌、振幅与成交额，附数据时点与来源。</li>
-              <li><b>② 区间位置</b>：日内高低区间，加上 20/60/120 日均线位置与近 250 日高点回撤。</li>
-              <li><b>③ 估值分位</b>：滚动 PE 在近 5 年样本中的分位，判断当前估值处在历史哪一档。</li>
-              <li><b>④ 相对大盘</b>：与上证指数的涨跌幅差，看这只指数今天是跑赢还是跑输。</li>
+              <li><b>① 点位与成交</b>展示点位、涨跌和成交额，并比较近 5 日与 20 日的平均成交额。</li>
+              <li><b>② 区间位置</b>展示日内位置和 20、60、120 日均线。近 250 根日线的收盘价完整时，才展示最高收盘点位与回撤。</li>
+              <li><b>③ 估值分位</b>展示滚动 PE 在近 5 年有效样本中的分位。</li>
+              {Boolean(diag.result.part4?.length) && (
+                <li><b>④ 相对大盘</b>比较该指数与上证指数的涨跌幅。</li>
+              )}
             </ul>
           </>
         ) : (
