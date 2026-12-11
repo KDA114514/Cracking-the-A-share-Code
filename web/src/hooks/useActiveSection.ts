@@ -1,62 +1,81 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-export function useActiveSection(ids: string[], enabled: boolean): string {
-  const [active, setActive] = useState(ids[0] ?? '');
+export function useActiveSection(ids: string[], enabled: boolean) {
+  const [current, setCurrent] = useState(ids[0] ?? '');
+  const target = useRef<HTMLElement | null>(null);
   const key = ids.join('|');
 
+  function jump(id: string) {
+    const section = document.getElementById(id);
+    if (!enabled || !section) return;
+    target.current = section;
+    requestAnimationFrame(async () => {
+      // 折叠面板展开前，浏览器会把跳转距离截到原来的页面底部。
+      const transitions = section.getAnimations({ subtree: true }).filter((a) => a instanceof CSSTransition);
+      await Promise.allSettled(transitions.map((a) => a.finished));
+      if (section !== target.current || !section.isConnected) return;
+      setCurrent(id);
+      section.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   useEffect(() => {
-    const list = key ? key.split('|') : [];
-    if (!enabled) {
-      setActive('');
+    if (!enabled || !key) {
+      setCurrent('');
       return;
     }
+    const sections = key.split('|')
+      .map((id) => document.getElementById(id))
+      .filter((el): el is HTMLElement => el !== null);
+    const scroller = sections[0]?.closest('main');
+    if (!scroller) {
+      setCurrent('');
+      return;
+    }
+
     let frame = 0;
-
-    // 页面滚动发生在 .content 内部（.app 定高、overflow 在里面），
-    // 所以量视口高度和滚动位置都要取这个容器，而不是 window。
-    const scroller = document.querySelector<HTMLElement>('.app > main.content');
-
+    let previousTop = scroller.scrollTop;
     const update = () => {
       frame = 0;
-      const viewport = scroller ? scroller.clientHeight : window.innerHeight;
-      const limit = Math.max(96, viewport * 0.3);
-      let current = list[0] ?? '';
-      for (const id of list) {
-        const element = document.getElementById(id);
-        if (element && element.getBoundingClientRect().top <= limit) {
-          current = id;
+      const { scrollTop, clientHeight, scrollHeight } = scroller;
+      if (scrollTop < previousTop) target.current = null;
+      previousTop = scrollTop;
+      const top = scroller.getBoundingClientRect().top;
+      const atEnd = scrollHeight - clientHeight - scrollTop <= 1;
+      // 多个短章节可能共用同一个滚动终点，此时保留用户点选的章节。
+      if (atEnd && target.current && target.current.getBoundingClientRect().top >= top - 1) {
+        setCurrent(target.current.id);
+        return;
+      }
+      let active = sections[0];
+      if (atEnd && scrollTop > 0 && scrollHeight > clientHeight) {
+        active = sections[sections.length - 1];
+      } else {
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top > top + 1) break;
+          active = section;
         }
       }
-      const scrolled = scroller
-        ? scroller.scrollTop + scroller.clientHeight
-        : window.innerHeight + window.scrollY;
-      const total = scroller ? scroller.scrollHeight : document.documentElement.scrollHeight;
-      if (scrolled >= total - 8) {
-        current = list[list.length - 1] ?? current;
-      }
-      setActive(current);
+      setCurrent(active.id);
     };
-
-    const onScroll = () => {
-      if (!frame) {
-        frame = requestAnimationFrame(update);
-      }
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
     };
 
     update();
-    const target: HTMLElement | Window = scroller ?? window;
-    target.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', onScroll);
+    scroller.addEventListener('scroll', schedule, { passive: true });
+    const observer = new ResizeObserver(schedule);
+    observer.observe(scroller);
+    sections.forEach((section) => observer.observe(section));
     return () => {
-      if (frame) {
-        cancelAnimationFrame(frame);
-      }
-      target.removeEventListener('scroll', onScroll);
-      window.removeEventListener('resize', onScroll);
+      target.current = null;
+      scroller.removeEventListener('scroll', schedule);
+      observer.disconnect();
+      if (frame) cancelAnimationFrame(frame);
     };
   }, [key, enabled]);
 
-  return active;
+  return { current, jump };
 }
 
 export default useActiveSection;

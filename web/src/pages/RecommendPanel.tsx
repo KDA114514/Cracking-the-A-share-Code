@@ -151,14 +151,7 @@ export default function RecommendPanel({ active }: { active?: boolean }) {
   const ids = pool
     ? [...pool.categories.map((category) => 'rcat' + category.id), ...(pool.removed.length ? [REMOVED_ID] : [])]
     : [];
-  const current = useActiveSection(ids, Boolean(active) && mode === 'pool' && Boolean(pool));
-
-  const jump = (id: string) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-  };
+  const { current, jump } = useActiveSection(ids, Boolean(active) && mode === 'pool' && Boolean(pool));
 
   return (
     <>
