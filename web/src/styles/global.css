@@ -24,7 +24,18 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid var(-
    会被工具条盖掉一截。100dvh 跟随 dynamic viewport，配合内部滚动就不再有那个差值。
    不支持 dvh 的浏览器回落到 100vh（下面两行按顺序覆盖）。 */
 .app{height:100vh;height:100dvh;display:flex;flex-direction:column;position:relative;overflow:hidden}
-.app>main.content{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;width:100%}
+/* 滚动容器与内容列拆成两层：main.contentwrap 铺满窗口负责滚动，
+   内层 .content 保持 1080px 居中。合并成一层时滚动条会贴在 1080px 右界、
+   悬在版面中间（窗口越宽越明显），877ca5c 之后就是这样。 */
+.app>main.contentwrap{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;width:100%}
+/* 桌面端滚动条换成 8px 细条 + 主题色，贴窗口右缘；手机端不动原生浮动细条。 */
+@media (pointer:fine){
+  .app>main.contentwrap{scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+  .app>main.contentwrap::-webkit-scrollbar{width:8px;height:8px}
+  .app>main.contentwrap::-webkit-scrollbar-track{background:transparent}
+  .app>main.contentwrap::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+  .app>main.contentwrap::-webkit-scrollbar-thumb:hover{background:var(--sub)}
+}
 .appbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 16px;background:var(--appbar);color:var(--appbar-ink);border-bottom:1px solid var(--line)}
 .appbar-title{font-size:18px;font-weight:600}
 .appbar-btn{width:40px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:20px;color:var(--appbar-ink)}
