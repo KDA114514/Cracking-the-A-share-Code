@@ -7,6 +7,7 @@
 - 档案：本地 STOCK_KB → 动态画像 → 行业口径（见 services.knowledge）。
 """
 import datetime
+import math
 import re
 
 import tdx_bridge
@@ -172,74 +173,48 @@ def build_hk_diagnosis(code, matched, resolve_src, text):
 
 
 def _index_kline_stats(symbol):
-    """从桥的指数 K 线里算均线位置与年高回撤；取不到就返回空字典。
-
-    桥的 /kline?index=1 一直有这能力，早前仓里零调用，所以均线/回撤全是空白。
-    """
+    """用通达信桥的指数日线计算均线、收盘回撤和成交额趋势。"""
     try:
         rows = tdx_bridge.kline(symbol, count=250, index=True)
     except Exception:
         return {}
-    # tdx_bridge._get 已经把 body['data'] 拆出来，这里拿到的就是 bar 列表。
     bars = rows.get('bars') if isinstance(rows, dict) else rows
-    if not isinstance(bars, list) or len(bars) < 20:
-        return {}
-    closes = []
-    amounts = []
-    for bar in bars:
+    return _index_bar_stats(bars) if isinstance(bars, list) else {}
+
+
+def _recent_values(bars, field, limit):
+    """从末根日线向前取连续有效值，遇到该字段的缺口即停。"""
+    values = []
+    for bar in reversed(bars[-limit:]):
+        raw = bar.get(field) if isinstance(bar, dict) else None
+        if isinstance(raw, bool):
+            break
         try:
-            closes.append(float((bar or {}).get('close')))
-        except Exception:
-            closes.append(None)
-            continue
-        # 成交额与收盘价一一对应；缺值补 None，别让后面的下标错位
-        try:
-            a = float((bar or {}).get('amount'))
-            amounts.append(a if a > 0 else None)
-        except Exception:
-            amounts.append(None)
-    # 均线只能算「末尾连续有效」的那一段。
-    # 过滤掉中间的 None 再取最后 20 个，等于把缺值那天前后的日子拼起来，
-    # 名义 20 日均实际跨了更长的时间窗 —— 那不是 20 日均，只是看起来像。
-    def _tail(values, n):
-        """末尾连续非 None 的 n 项（升序返回）；不足 n 项返回 None。"""
-        picked = []
-        for v in reversed(values):
-            if v is None:
-                break
-            picked.append(v)
-            if len(picked) == n:
-                return picked[::-1]
-        return None
+            value = float(raw)
+        except (TypeError, ValueError, OverflowError):
+            break
+        if not math.isfinite(value) or value <= 0:
+            break
+        values.append(value)
+    return values
 
-    t20 = _tail(closes, 20)
-    if not t20:  # 最近 20 个交易日里有一天没收盘价，就不给均线
-        return {}
-    last = t20[-1]
-    out = {'ma20': sum(t20) / 20}
-    t60 = _tail(closes, 60)
-    if t60:
-        out['ma60'] = sum(t60) / 60
-    t120 = _tail(closes, 120)
-    if t120:
-        out['ma120'] = sum(t120) / 120
 
-    # 250 日高点与回撤也只用末尾连续段，避免拿跨窗的极值当「近 250 日最高」。
-    t250 = _tail(closes, 250) or t120 or t60 or t20
-    peak = max(t250)
-    out['high_250'] = peak
-    out['drawdown'] = (last - peak) / peak * 100 if peak else None
-
-    # 成交额趋势同理：5 日均与 20 日均都要来自同一段"末尾连续有值"的数据。
-    # 过滤后再取最后 N 个会把缺值两侧拼在一起，算出来的不是 5/20 日均。
-    t20a = _tail(amounts, 20)
-    if t20a:
-        a5 = sum(t20a[-5:]) / 5
-        a20 = sum(t20a) / 20
-        out['amount_ma5'] = a5
-        out['amount_ma20'] = a20
-        # 比值 >1 表示近 5 日比 20 日基线活跃；用百分比表达更直观
-        out['amount_ratio'] = (a5 / a20) if a20 else None
+def _index_bar_stats(bars):
+    # 两列可能各自缺值。分别从同一根末日线向前取，保留另一列完整的窗口。
+    closes = _recent_values(bars, 'close', 250)
+    amounts = _recent_values(bars, 'amount', 20)
+    out = {}
+    for days in (20, 60, 120):
+        if len(closes) >= days:
+            out[f'ma{days}'] = sum(closes[:days]) / days
+    if len(closes) == 250:
+        peak = max(closes)
+        out['high_250'] = peak
+        out['drawdown'] = (closes[0] - peak) / peak * 100
+    if len(amounts) == 20:
+        out['amount_ma5'] = sum(amounts[:5]) / 5
+        out['amount_ma20'] = sum(amounts) / 20
+        out['amount_ratio'] = out['amount_ma5'] / out['amount_ma20']
     return out
 
 
@@ -287,16 +262,12 @@ def _index_ma_note(price, stats):
 def _index_drawdown_note(stats):
     if not stats.get('high_250') or stats.get('drawdown') is None:
         return ''
-    return (f"近 250 日最高 {stats['high_250']:.2f} 点，当前较该高点回撤 "
+    return (f"近 250 日最高收盘点位为 {stats['high_250']:.2f} 点，最新日线收盘价较该高点回撤 "
             f"{abs(stats['drawdown']):.2f}%。")
 
 
 def build_index_diagnosis(symbol, matched, resolve_src):
-    """指数诊断：点位/涨跌/振幅/成交额 + 区间位置 + 与大盘的关系。
-
-    指数没有 PE/PB/行业/十大股东，个股那套三部分模板套不上，所以单独出一份。
-    取数优先通达信桥，桥不支持（如北证50）时回落到新浪。
-    """
+    """按可用数据展示指数行情、区间位置、估值分位与相对表现。"""
     from core import indices as idx_table
 
     name = idx_table.name_of_symbol(symbol) or matched or symbol
